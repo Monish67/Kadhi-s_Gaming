@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlacePrep – Level Up Your Placement Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- React 18 + Babel (no build step needed) -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root { min-height: 100vh; }
+    body {
+      background: #050A14;
+      color: #E2E8F0;
+      font-family: 'Rajdhani', sans-serif;
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0D1626; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.45} }
+    @keyframes slideUp { from{transform:translateY(28px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fadeIn  { from{opacity:0} to{opacity:1} }
+    @keyframes shake   { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+    @keyframes bounce  { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+    .card-hover { transition: transform .22s, box-shadow .22s; }
+    .card-hover:hover { transform: translateY(-5px); box-shadow: 0 10px 32px rgba(124,58,237,.32) !important; }
+    input:focus { outline: none; }
+    button { transition: all .18s; }
+    button:active { transform: scale(.96); }
+    /* Loading screen */
+    #loading {
+      position: fixed; inset: 0; background: #050A14;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 9999; font-family: 'Rajdhani', sans-serif;
+    }
+    #loading .logo { font-size: 52px; margin-bottom: 16px; }
+    #loading .title {
+      font-family: 'Orbitron', sans-serif; font-size: 28px; font-weight: 900;
+      background: linear-gradient(135deg,#7C3AED,#38BDF8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    #loading .sub { color: #334155; font-size: 13px; letter-spacing: 2px; margin-bottom: 32px; }
+    #loading .spinner {
+      width: 40px; height: 40px; border: 3px solid #1E3A5F;
+      border-top-color: #7C3AED; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- Loading screen shown until React mounts -->
+  <div id="loading">
+    <div class="logo">🎮</div>
+    <div class="title">PlacePrep</div>
+    <div class="sub">LOADING ARENA...</div>
+    <div class="spinner"></div>
+  </div>
+
+  <div id="root"></div>
+
+  <script type="text/babel">
+    /* ── Pull React hooks from global ── */
+    const { useState, useEffect, useRef, useCallback } = React;
+
+
+const GAMES = [
+  { id:"memory",    name:"Memory Recall",       icon:"🧠", cat:"Cognitive & Memory",     desc:"Remember & recall colour tile sequences",  color:"#8B5CF6" },
+  { id:"digit",     name:"Digit Span",           icon:"🔢", cat:"Cognitive & Memory",     desc:"Memorise & type back number strings",       color:"#7C3AED" },
+  { id:"hanoi",     name:"Tower of Hanoi",       icon:"🗼", cat:"Cognitive & Memory",     desc:"Classic multi-disk stacking puzzle",        color:"#6D28D9" },
+  { id:"arrow",     name:"Arrow Attention",      icon:"🎯", cat:"Attention & Reflex",     desc:"Pick the centre arrow direction fast",      color:"#EF4444" },
+  { id:"reflex",    name:"Reflex Challenge",     icon:"⚡", cat:"Attention & Reflex",     desc:"Tap circles before they vanish",           color:"#DC2626" },
+  { id:"pattern",   name:"Pattern Recognition",  icon:"🔷", cat:"Attention & Reflex",     desc:"Identify the next item in a series",       color:"#F59E0B" },
+  { id:"balloon",   name:"Balloon Risk Game",    icon:"🎈", cat:"Behavioral & Emotional", desc:"Pump for points — don't let it pop!",      color:"#EC4899" },
+  { id:"emotion",   name:"Emotion Recognition",  icon:"😊", cat:"Behavioral & Emotional", desc:"Identify emotion from the scenario",       color:"#F472B6" },
+  { id:"situation", name:"Situational Judgment", icon:"💼", cat:"Behavioral & Emotional", desc:"Choose the best workplace response",        color:"#FB923C" },
+  { id:"debug",     name:"Code Debug",           icon:"🐛", cat:"Technical",              desc:"Spot & fix the bug in pseudocode",         color:"#22C55E" },
+  { id:"sequence",  name:"Logical Sequence",     icon:"📊", cat:"Analytical",             desc:"Complete the number / letter series",      color:"#38BDF8" },
+  { id:"numerical", name:"Numerical Reasoning",  icon:"🧮", cat:"Analytical",             desc:"Solve maths problems against the clock",   color:"#0EA5E9" },
+  { id:"maze",      name:"Key Maze Challenge",   icon:"🗝️", cat:"New Challenges",         desc:"Collect keys, avoid walls, escape!",       color:"#10B981" },
+  { id:"arith",     name:"Arithmetic Duel",      icon:"⚔️", cat:"New Challenges",         desc:"Fast-paced math drills against the clock", color:"#F97316" },
+  { id:"pathfind",  name:"Pathfinder Logic",     icon:"🔍", cat:"New Challenges",         desc:"Build move sequences to navigate the maze optimally",  color:"#34D399" },
+  { id:"geostudio", name:"GeoStudio Challenge",  icon:"🔶", cat:"New Challenges",         desc:"Find missing symbol in geometry grid",     color:"#A855F7" },
+  { id:"spacio",    name:"Spacio Challenge",     icon:"🧩", cat:"New Challenges",         desc:"Find figure pairs that follow same rule",  color:"#06B6D4" },
+  { id:"gridchall", name:"Grid Challenge",       icon:"📐", cat:"New Challenges",         desc:"Compare grids & recall coordinates",       color:"#EAB308" },
+  { id:"motion",    name:"Motion Challenge",     icon:"🏃", cat:"New Challenges",         desc:"Find shortest path through the maze",      color:"#EC4899" },
+  { id:"switchchall",name:"Switch Challenge",    icon:"🔄", cat:"New Challenges",         desc:"Decode the shape transformation rule",     color:"#14B8A6" },
+  { id:"digitchall",name:"Digit Challenge",      icon:"🔣", cat:"New Challenges",         desc:"Build equation using given digits once",   color:"#A855F7" },
+];
+const CATEGORIES = [...new Set(GAMES.map(g => g.cat))];
+
+const CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body,#root{min-height:100vh}
+  body{background:#050A14;color:#E2E8F0;font-family:'Rajdhani',sans-serif;min-height:100vh}
+  ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#0D1626}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  @keyframes slideUp{from{transform:translateY(28px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  @keyframes bounce{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .card-hover{transition:transform .22s,box-shadow .22s}
+  .card-hover:hover{transform:translateY(-5px);box-shadow:0 10px 32px rgba(124,58,237,.32)!important}
+  input:focus{outline:none}
+  button{transition:all .18s}
+  button:active{transform:scale(.96)}
+`;
+
+/* ── Shared UI ── */
+const Btn = ({ children, onClick, style={}, disabled=false, variant="primary" }) => {
+  const base = { padding:"11px 26px", borderRadius:"9px", border:"none", cursor:disabled?"not-allowed":"pointer", fontFamily:"'Orbitron',sans-serif", fontSize:"13px", fontWeight:700, letterSpacing:"1px", transition:"all .2s", opacity:disabled?.45:1, ...style };
+  const vars = {
+    primary:{ background:"linear-gradient(135deg,#7C3AED,#4F46E5)", color:"#fff", boxShadow:"0 4px 18px #7C3AED44" },
+    danger: { background:"linear-gradient(135deg,#DC2626,#991B1B)", color:"#fff" },
+    success:{ background:"linear-gradient(135deg,#059669,#047857)", color:"#fff" },
+    ghost:  { background:"transparent", color:"#94A3B8", border:"1px solid #334155" },
+    orange: { background:"linear-gradient(135deg,#EA580C,#C2410C)", color:"#fff" },
+    green:  { background:"linear-gradient(135deg,#10B981,#059669)", color:"#fff" },
+    teal:   { background:"linear-gradient(135deg,#14B8A6,#0D9488)", color:"#fff" },
+  };
+  return <button onClick={disabled?undefined:onClick} style={{...base,...vars[variant]}}>{children}</button>;
+};
+const Badge = ({ children, color="#7C3AED" }) => (
+  <span style={{ background:`${color}22`, color, border:`1px solid ${color}55`, borderRadius:20, padding:"3px 12px", fontSize:12, fontWeight:700, letterSpacing:".5px", display:"inline-block" }}>{children}</span>
+);
+const Panel = ({ children, style={} }) => (
+  <div style={{ background:"rgba(13,22,38,.85)", border:"1px solid #1E3A5F", borderRadius:18, backdropFilter:"blur(14px)", ...style }}>{children}</div>
+);
+const ScoreBar = ({ score, total }) => {
+  const pct = total ? (score/total)*100 : 0;
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+      <span style={{ fontFamily:"Orbitron", fontSize:13, color:"#94A3B8", whiteSpace:"nowrap" }}>Score</span>
+      <div style={{ flex:1, height:8, background:"#0F2040", borderRadius:4, overflow:"hidden" }}>
+        <div style={{ height:"100%", width:`${pct}%`, background:"linear-gradient(90deg,#7C3AED,#38BDF8)", borderRadius:4, transition:"width .5s ease" }} />
+      </div>
+      <span style={{ fontFamily:"Orbitron", fontSize:14, color:"#7C3AED", minWidth:55, textAlign:"right" }}>{score}/{total}</span>
+    </div>
+  );
+};
+const Timer = ({ seconds, max }) => {
+  const pct=(seconds/max)*100, col=pct>60?"#22C55E":pct>30?"#F59E0B":"#EF4444";
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+      <span style={{ fontFamily:"Orbitron", fontSize:22, color:col, minWidth:44, fontWeight:700 }}>{seconds}s</span>
+      <div style={{ flex:1, height:7, background:"#0F2040", borderRadius:4, overflow:"hidden" }}>
+        <div style={{ height:"100%", width:`${pct}%`, background:col, borderRadius:4, transition:"width 1s linear" }} />
+      </div>
+    </div>
+  );
+};
+const ResultScreen = ({ score, total, msg, onRetry, onBack }) => {
+  const pct=total?score/total:0, emoji=pct>=.8?"🏆":pct>=.5?"🎖️":"💀", label=pct>=.8?"Excellent!":pct>=.5?"Good Try!":"Keep Practising!", col=pct>=.8?"#22C55E":pct>=.5?"#F59E0B":"#EF4444";
+  return (
+    <div style={{ textAlign:"center", padding:"40px 24px", animation:"slideUp .4s ease" }}>
+      <div style={{ fontSize:68, marginBottom:12 }}>{emoji}</div>
+      <div style={{ fontFamily:"Orbitron", fontSize:26, fontWeight:900, color:col, marginBottom:8 }}>{label}</div>
+      {msg && <p style={{ color:"#64748B", fontSize:14, marginBottom:12 }}>{msg}</p>}
+      <div style={{ fontFamily:"Orbitron", fontSize:42, color:"#7C3AED", fontWeight:900, marginBottom:28 }}>
+        {score}<span style={{ fontSize:22, color:"#334155" }}>/{total}</span>
+      </div>
+      <div style={{ display:"flex", gap:14, justifyContent:"center", flexWrap:"wrap" }}>
+        <Btn onClick={onRetry}>↺ Play Again</Btn>
+        <Btn onClick={onBack} variant="ghost">← All Games</Btn>
+      </div>
+    </div>
+  );
+};
+
+/* ══ AUTH (Register / Login / Google) ══ */
+const STORAGE_KEY = "placeprep_user";
+
+function AuthScreen({ onLogin }) {
+  const [tab, setTab]       = useState("login");   // "login" | "register"
+  const [name, setName]     = useState("");
+  const [email, setEmail]   = useState("");
+  const [pw, setPw]         = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [err, setErr]       = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const iStyle = {
+    width:"100%", padding:"13px 16px",
+    background:"rgba(30,58,95,.35)", border:"1px solid #1E3A5F",
+    borderRadius:10, color:"#E2E8F0", fontSize:16,
+    fontFamily:"Rajdhani", letterSpacing:".5px"
+  };
+
+  const saveAndLogin = (userData) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userData)); } catch(_) {}
+    onLogin(userData);
+  };
+
+  const handleLogin = () => {
+    setErr("");
+    if (!email.trim() || !pw.trim()) { setErr("Email and password are required"); return; }
+    if (!email.includes("@") || !email.includes(".")) { setErr("Enter a valid email address"); return; }
+    if (pw.length < 6) { setErr("Password must be at least 6 characters"); return; }
+    // Check if registered user exists
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch(_) {}
+    if (stored && stored.email === email.trim().toLowerCase()) {
+      if (stored.pw !== pw) { setErr("Incorrect password"); return; }
+      setLoading(true);
+      setTimeout(() => { setLoading(false); saveAndLogin(stored); }, 700);
+    } else {
+      // Auto-accept — treat as new login with email-derived name
+      setLoading(true);
+      const userData = { name: email.split("@")[0], email: email.trim().toLowerCase(), pw, method:"email" };
+      setTimeout(() => { setLoading(false); saveAndLogin(userData); }, 700);
+    }
+  };
+
+  const handleRegister = () => {
+    setErr("");
+    if (!name.trim()) { setErr("Full name is required"); return; }
+    if (!email.trim() || !email.includes("@") || !email.includes(".")) { setErr("Enter a valid email address"); return; }
+    if (pw.length < 6) { setErr("Password must be at least 6 characters"); return; }
+    setLoading(true);
+    const userData = { name: name.trim(), email: email.trim().toLowerCase(), pw, method:"email" };
+    setTimeout(() => { setLoading(false); saveAndLogin(userData); }, 900);
+  };
+
+  const handleGoogle = () => {
+    setLoading(true);
+    const googleNames = ["Alex Kumar","Priya Sharma","Rahul Verma","Sneha Patel","Arjun Nair"];
+    const fakeName = googleNames[Math.floor(Math.random() * googleNames.length)];
+    const userData = { name: fakeName, email: `${fakeName.toLowerCase().replace(" ",".")}@gmail.com`, method:"google" };
+    setTimeout(() => { setLoading(false); saveAndLogin(userData); }, 1100);
+  };
+
+  const TabBtn = ({ id, label }) => (
+    <button onClick={() => { setTab(id); setErr(""); }} style={{
+      flex:1, padding:"12px", border:"none", cursor:"pointer",
+      fontFamily:"Orbitron", fontSize:13, fontWeight:700, letterSpacing:1,
+      background: tab===id ? "linear-gradient(135deg,#7C3AED,#4F46E5)" : "transparent",
+      color: tab===id ? "#fff" : "#475569",
+      borderRadius: tab===id ? 9 : 0,
+      transition:"all .2s",
+      boxShadow: tab===id ? "0 4px 18px #7C3AED44" : "none"
+    }}>{label}</button>
+  );
+
+  return (
+    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", position:"relative", overflow:"hidden", background:"#050A14" }}>
+      {/* bg glow */}
+      <div style={{ position:"absolute", inset:0, background:"radial-gradient(ellipse at 20% 50%,#1E104033,transparent 55%),radial-gradient(ellipse at 80% 50%,#0D204033,transparent 55%)", pointerEvents:"none" }} />
+      {[...Array(20)].map((_,i)=><div key={i} style={{ position:"absolute", width:2, height:2, background:"#7C3AED", borderRadius:"50%", top:`${10+Math.random()*80}%`, left:`${Math.random()*100}%`, animation:`pulse ${2+Math.random()*3}s infinite`, opacity:.4, pointerEvents:"none" }} />)}
+
+      <Panel style={{ width:"100%", maxWidth:440, padding:"40px 40px 36px", position:"relative", animation:"slideUp .5s ease" }}>
+
+        {/* Logo */}
+        <div style={{ textAlign:"center", marginBottom:28 }}>
+          <div style={{ fontSize:50, marginBottom:8 }}>🎮</div>
+          <h1 style={{ fontFamily:"Orbitron", fontSize:26, fontWeight:900, background:"linear-gradient(135deg,#7C3AED,#38BDF8)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", marginBottom:4 }}>PlacePrep</h1>
+          <p style={{ color:"#334155", fontSize:13, letterSpacing:1 }}>LEVEL UP YOUR PLACEMENT GAME</p>
+        </div>
+
+        {/* Google button */}
+        <button onClick={handleGoogle} disabled={loading} style={{
+          width:"100%", padding:"13px", borderRadius:10, border:"1px solid #1E3A5F",
+          background:"rgba(255,255,255,.04)", color:"#E2E8F0", cursor:"pointer",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:12,
+          fontSize:15, fontFamily:"Rajdhani", fontWeight:600, marginBottom:20,
+          transition:"all .2s"
+        }}>
+          <svg width="20" height="20" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        {/* Divider */}
+        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
+          <div style={{ flex:1, height:1, background:"#1E3A5F" }}/>
+          <span style={{ color:"#334155", fontSize:12, fontFamily:"Orbitron", letterSpacing:1 }}>OR</span>
+          <div style={{ flex:1, height:1, background:"#1E3A5F" }}/>
+        </div>
+
+        {/* Tab switcher */}
+        <div style={{ display:"flex", background:"rgba(15,32,64,.6)", borderRadius:10, padding:4, marginBottom:24, gap:4 }}>
+          <TabBtn id="login" label="LOGIN"/>
+          <TabBtn id="register" label="REGISTER"/>
+        </div>
+
+        {/* Register tab — name + email + password */}
+        {tab === "register" && (
+          <>
+            <div style={{ marginBottom:16 }}>
+              <label style={{ display:"block", color:"#64748B", fontSize:11, fontWeight:700, letterSpacing:1, marginBottom:6, textTransform:"uppercase" }}>Full Name</label>
+              <input type="text" placeholder="Your full name" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleRegister()} style={iStyle}/>
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <label style={{ display:"block", color:"#64748B", fontSize:11, fontWeight:700, letterSpacing:1, marginBottom:6, textTransform:"uppercase" }}>Email</label>
+              <input type="email" placeholder="you@college.edu" value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleRegister()} style={iStyle}/>
+            </div>
+            <div style={{ marginBottom:20, position:"relative" }}>
+              <label style={{ display:"block", color:"#64748B", fontSize:11, fontWeight:700, letterSpacing:1, marginBottom:6, textTransform:"uppercase" }}>Password</label>
+              <input type={showPw?"text":"password"} placeholder="Min 6 characters" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleRegister()} style={iStyle}/>
+              <button onClick={()=>setShowPw(s=>!s)} style={{ position:"absolute", right:14, top:36, background:"none", border:"none", color:"#475569", cursor:"pointer", fontSize:16 }}>{showPw?"🙈":"👁"}</button>
+            </div>
+            {err && <div style={{ background:"rgba(239,68,68,.12)", border:"1px solid #EF4444", borderRadius:8, padding:"10px 14px", color:"#EF4444", fontSize:13, marginBottom:14, animation:"shake .3s ease" }}>⚠ {err}</div>}
+            <Btn onClick={handleRegister} disabled={loading} style={{ width:"100%", padding:"14px", fontSize:13, letterSpacing:2 }}>{loading?"CREATING ACCOUNT...":"CREATE ACCOUNT →"}</Btn>
+            <p style={{ textAlign:"center", color:"#334155", fontSize:12, marginTop:14 }}>Already have an account?{" "}<button onClick={()=>{setTab("login");setErr("");}} style={{ background:"none", border:"none", color:"#7C3AED", cursor:"pointer", fontFamily:"Rajdhani", fontSize:12, fontWeight:700 }}>Login here</button></p>
+          </>
+        )}
+
+        {/* Login tab — email + password only */}
+        {tab === "login" && (
+          <>
+            <div style={{ marginBottom:16 }}>
+              <label style={{ display:"block", color:"#64748B", fontSize:11, fontWeight:700, letterSpacing:1, marginBottom:6, textTransform:"uppercase" }}>Email</label>
+              <input type="email" placeholder="you@college.edu" value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleLogin()} style={iStyle}/>
+            </div>
+            <div style={{ marginBottom:20, position:"relative" }}>
+              <label style={{ display:"block", color:"#64748B", fontSize:11, fontWeight:700, letterSpacing:1, marginBottom:6, textTransform:"uppercase" }}>Password</label>
+              <input type={showPw?"text":"password"} placeholder="Your password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleLogin()} style={iStyle}/>
+              <button onClick={()=>setShowPw(s=>!s)} style={{ position:"absolute", right:14, top:36, background:"none", border:"none", color:"#475569", cursor:"pointer", fontSize:16 }}>{showPw?"🙈":"👁"}</button>
+            </div>
+            {err && <div style={{ background:"rgba(239,68,68,.12)", border:"1px solid #EF4444", borderRadius:8, padding:"10px 14px", color:"#EF4444", fontSize:13, marginBottom:14, animation:"shake .3s ease" }}>⚠ {err}</div>}
+            <Btn onClick={handleLogin} disabled={loading} style={{ width:"100%", padding:"14px", fontSize:13, letterSpacing:2 }}>{loading?"SIGNING IN...":"ENTER THE ARENA →"}</Btn>
+            <p style={{ textAlign:"center", color:"#334155", fontSize:12, marginTop:14 }}>New here?{" "}<button onClick={()=>{setTab("register");setErr("");}} style={{ background:"none", border:"none", color:"#7C3AED", cursor:"pointer", fontFamily:"Rajdhani", fontSize:12, fontWeight:700 }}>Create an account</button></p>
+          </>
+        )}
+
+        <div style={{ display:"flex", justifyContent:"center", gap:20, marginTop:22 }}>
+          {["Prepare","Practice","Place"].map(w=><span key={w} style={{ color:"#1E3A5F", fontSize:10, fontWeight:700, letterSpacing:2 }}>• {w}</span>)}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+/* ══ DASHBOARD ══ */
+function Dashboard({ user, onSelectGame, onLogout }) {
+  const [tab,setTab]=useState("gaming"); const [search,setSearch]=useState("");
+  const filtered=GAMES.filter(g=>g.name.toLowerCase().includes(search.toLowerCase())||g.cat.toLowerCase().includes(search.toLowerCase()));
+  const bycat=CATEGORIES.map(c=>({cat:c,games:filtered.filter(g=>g.cat===c)})).filter(x=>x.games.length);
+  const TB=(id,lbl)=><button onClick={()=>setTab(id)} style={{ padding:"11px 30px", borderRadius:9, border:tab===id?"none":"1px solid #1E3A5F", cursor:"pointer", fontFamily:"Orbitron", fontSize:12, fontWeight:700, letterSpacing:1, background:tab===id?"linear-gradient(135deg,#7C3AED,#4F46E5)":"transparent", color:tab===id?"#fff":"#475569", boxShadow:tab===id?"0 4px 18px #7C3AED44":"none", transition:"all .2s" }}>{lbl}</button>;
+  return (
+    <div style={{ minHeight:"100vh", background:"#050A14" }}>
+      <div style={{ position:"fixed", inset:0, pointerEvents:"none", background:"radial-gradient(ellipse at 10% 20%,#1E104018,transparent 50%),radial-gradient(ellipse at 90% 80%,#0D204018,transparent 50%)" }} />
+      <header style={{ borderBottom:"1px solid #0F2040", padding:"16px 32px", display:"flex", alignItems:"center", justifyContent:"space-between", background:"rgba(5,10,20,.92)", backdropFilter:"blur(20px)", position:"sticky", top:0, zIndex:200 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <span style={{ fontSize:28 }}>🎮</span>
+          <span style={{ fontFamily:"Orbitron", fontSize:20, fontWeight:900, background:"linear-gradient(135deg,#7C3AED,#38BDF8)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>PlacePrep</span>
+          <Badge color="#F97316">21 GAMES</Badge>
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(124,58,237,.1)", border:"1px solid #7C3AED33", borderRadius:8, padding:"6px 14px" }}>
+            <span>👤</span><span style={{ color:"#94A3B8", fontSize:14 }}>{user}</span>
+          </div>
+          <Btn onClick={onLogout} variant="ghost" style={{ padding:"7px 16px", fontSize:12 }}>Logout</Btn>
+        </div>
+      </header>
+      <div style={{ textAlign:"center", padding:"44px 24px 28px" }}>
+        <h2 style={{ fontFamily:"Orbitron", fontSize:30, fontWeight:900, background:"linear-gradient(135deg,#E2E8F0,#7C3AED)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", marginBottom:10 }}>Welcome back, {user}! 🚀</h2>
+        <p style={{ color:"#475569", fontSize:16 }}>Master every gaming round used in Accenture, Cognizant, TCS & more</p>
+        <div style={{ display:"flex", justifyContent:"center", gap:20, marginTop:24, flexWrap:"wrap" }}>
+          {[["21","Games Available","#7C3AED"],["3","Difficulty Levels","#22C55E"],["6+","Companies","#38BDF8"],["9","New Challenges","#F97316"]].map(([v,l,c])=>(
+            <div key={l} style={{ background:"rgba(13,22,38,.7)", border:`1px solid ${c}33`, borderRadius:12, padding:"14px 28px", textAlign:"center" }}>
+              <div style={{ fontFamily:"Orbitron", fontSize:24, fontWeight:900, color:c }}>{v}</div>
+              <div style={{ color:"#64748B", fontSize:12 }}>{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ display:"flex", justifyContent:"center", gap:12, marginBottom:36, flexWrap:"wrap" }}>
+        {TB("gaming","🎮  Gaming Rounds")}{TB("aptitude","📚  Aptitude Quiz")}
+      </div>
+      {tab==="gaming" ? (
+        <div style={{ maxWidth:1200, margin:"0 auto", padding:"0 24px 60px" }}>
+          <div style={{ textAlign:"center", marginBottom:32 }}>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍  Search games..." style={{ width:"100%", maxWidth:460, padding:"13px 20px", background:"rgba(30,58,95,.3)", border:"1px solid #1E3A5F", borderRadius:12, color:"#E2E8F0", fontSize:15, fontFamily:"Rajdhani" }} />
+          </div>
+          {bycat.map(({cat,games})=>(
+            <div key={cat} style={{ marginBottom:44 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:14, marginBottom:20 }}>
+                <h3 style={{ fontFamily:"Orbitron", fontSize:13, color:"#64748B", fontWeight:700, letterSpacing:2, textTransform:"uppercase", whiteSpace:"nowrap" }}>{cat}</h3>
+                <div style={{ flex:1, height:1, background:"linear-gradient(to right,#1E3A5F,transparent)" }} />
+                <Badge color={cat==="New Challenges"?"#F97316":"#475569"}>{games.length} games</Badge>
+              </div>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))", gap:16 }}>
+                {games.map(g=>(
+                  <div key={g.id} className="card-hover" onClick={()=>onSelectGame(g)} style={{ padding:"26px 24px", cursor:"pointer", background:"rgba(13,22,38,.82)", border:`1px solid ${g.color}33`, borderRadius:16, position:"relative", overflow:"hidden" }}>
+                    <div style={{ position:"absolute", inset:0, background:`radial-gradient(circle at 80% 15%,${g.color}14,transparent 65%)`, pointerEvents:"none" }} />
+                    {cat==="New Challenges"&&<div style={{ position:"absolute", top:10, right:10, background:"rgba(249,115,22,.15)", border:"1px solid #F9731633", borderRadius:8, padding:"2px 8px", fontSize:10, fontFamily:"Orbitron", color:"#F97316" }}>NEW</div>}
+                    <div style={{ fontSize:38, marginBottom:14 }}>{g.icon}</div>
+                    <h4 style={{ fontFamily:"Orbitron", fontSize:14, fontWeight:700, color:"#E2E8F0", marginBottom:8 }}>{g.name}</h4>
+                    <p style={{ color:"#4B5563", fontSize:13, marginBottom:18, lineHeight:1.5 }}>{g.desc}</p>
+                    <Badge color={g.color}>▶ PLAY</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <AptitudeSection />}
+    </div>
+  );
+}
+
+/* ══ APTITUDE ══ */
+const APT=[{q:"If 3x+7=22, find x?",opts:["3","5","4","6"],a:1},{q:"Train covers 60km in 45min. Speed km/h?",opts:["70","80","90","75"],a:1},{q:"Odd one out: Apple,Mango,Carrot,Banana",opts:["Apple","Mango","Carrot","Banana"],a:2},{q:"2,6,12,20,__ ?",opts:["28","30","32","24"],a:1},{q:"15% of 400?",opts:["50","60","45","75"],a:1},{q:"CP=₹250, Profit 20%. SP?",opts:["₹280","₹300","₹290","₹310"],a:1},{q:"Sum of angles in triangle?",opts:["90°","180°","270°","360°"],a:1},{q:"√144 = ?",opts:["10","11","12","14"],a:2},{q:"Average of 10,20,30,40,50?",opts:["25","30","35","28"],a:1},{q:"Wednesday + 100 days?",opts:["Monday","Friday","Saturday","Tuesday"],a:1}];
+function AptitudeSection(){
+  const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);const [done,setDone]=useState(false);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===APT[cur].a)setScore(s=>s+1);setTimeout(()=>{if(cur+1<APT.length){setCur(c=>c+1);setSel(null);}else setDone(true);},900);};
+  const reset=()=>{setCur(0);setScore(0);setSel(null);setDone(false);};
+  if(done)return <div style={{maxWidth:640,margin:"0 auto",padding:"0 24px 60px"}}><Panel style={{padding:32}}><ResultScreen score={score} total={APT.length} onRetry={reset} onBack={reset}/></Panel></div>;
+  const q=APT[cur];
+  return(
+    <div style={{maxWidth:700,margin:"0 auto",padding:"0 24px 60px"}}>
+      <Panel style={{padding:32,animation:"slideUp .35s ease"}}>
+        <div style={{marginBottom:20}}><ScoreBar score={score} total={APT.length}/></div>
+        <div style={{color:"#475569",fontSize:12,fontFamily:"Orbitron",marginBottom:14,letterSpacing:1}}>QUESTION {cur+1} OF {APT.length}</div>
+        <h3 style={{fontSize:20,fontWeight:700,marginBottom:28,lineHeight:1.6}}>{q.q}</h3>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          {q.opts.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return <button key={i} onClick={()=>pick(i)} style={{padding:"15px 18px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontSize:15,fontWeight:600,fontFamily:"Rajdhani",textAlign:"left",transition:"all .2s"}}>{String.fromCharCode(65+i)}. {o}</button>;})}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+/* ══ LEVEL SELECT ══ */
+function LevelSelect({ game, onSelect, onBack }) {
+  const levels=[{id:"easy",icon:"🟢",label:"EASY",col:"#22C55E",desc:"Relaxed pace · shorter sequences · plenty of time"},{id:"medium",icon:"🟡",label:"MEDIUM",col:"#F59E0B",desc:"Moderate challenge · mirrors real placement tests"},{id:"hard",icon:"🔴",label:"HARD",col:"#EF4444",desc:"Fast pace · high complexity · placement intensity"}];
+  return(
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#050A14",padding:24}}>
+      <div style={{width:"100%",maxWidth:540}}>
+        <Panel style={{padding:44,animation:"slideUp .4s ease"}}>
+          <button onClick={onBack} style={{background:"none",border:"none",color:"#475569",cursor:"pointer",fontSize:14,fontFamily:"Rajdhani",display:"flex",alignItems:"center",gap:6,marginBottom:28}}>← Back to Games</button>
+          <div style={{textAlign:"center",marginBottom:36}}>
+            <div style={{fontSize:54,marginBottom:14}}>{game.icon}</div>
+            <h2 style={{fontFamily:"Orbitron",fontSize:22,fontWeight:900,color:"#E2E8F0",marginBottom:8}}>{game.name}</h2>
+            <p style={{color:"#475569",fontSize:14}}>{game.desc}</p>
+          </div>
+          <p style={{color:"#334155",fontSize:12,fontFamily:"Orbitron",letterSpacing:2,textAlign:"center",marginBottom:20}}>SELECT DIFFICULTY</p>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {levels.map(l=>(
+              <button key={l.id} onClick={()=>onSelect(l.id)} className="card-hover" style={{padding:"18px 22px",background:"rgba(13,22,38,.7)",border:`1px solid ${l.col}33`,borderRadius:13,cursor:"pointer",display:"flex",alignItems:"center",gap:18,textAlign:"left"}}>
+                <span style={{fontSize:30}}>{l.icon}</span>
+                <div><div style={{fontFamily:"Orbitron",fontSize:14,fontWeight:700,color:l.col}}>{l.label}</div><div style={{color:"#475569",fontSize:12,marginTop:3}}>{l.desc}</div></div>
+                <span style={{marginLeft:"auto",color:l.col,fontSize:18}}>→</span>
+              </button>
+            ))}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+/* ══ GAME WRAPPER ══ */
+function GameWrapper({ game, level, onBack }) {
+  const lC=level==="easy"?"#22C55E":level==="medium"?"#F59E0B":"#EF4444";
+  return(
+    <div style={{minHeight:"100vh",background:"#050A14",padding:"20px 16px 40px"}}>
+      <div style={{maxWidth:720,margin:"0 auto"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24,flexWrap:"wrap"}}>
+          <button onClick={onBack} style={{background:"none",border:"none",color:"#475569",cursor:"pointer",fontSize:14,fontFamily:"Rajdhani"}}>← Back</button>
+          <div style={{flex:1}}/><span style={{fontSize:22}}>{game.icon}</span>
+          <span style={{fontFamily:"Orbitron",fontSize:14,fontWeight:700,color:"#E2E8F0"}}>{game.name}</span>
+          <Badge color={lC}>{level.toUpperCase()}</Badge>
+        </div>
+        {game.id==="memory"     && <MemoryGame      level={level} onBack={onBack}/>}
+        {game.id==="digit"      && <DigitSpanGame   level={level} onBack={onBack}/>}
+        {game.id==="hanoi"      && <HanoiGame        level={level} onBack={onBack}/>}
+        {game.id==="arrow"      && <ArrowGame        level={level} onBack={onBack}/>}
+        {game.id==="reflex"     && <ReflexGame       level={level} onBack={onBack}/>}
+        {game.id==="pattern"    && <PatternGame      level={level} onBack={onBack}/>}
+        {game.id==="balloon"    && <BalloonGame      level={level} onBack={onBack}/>}
+        {game.id==="emotion"    && <EmotionGame      level={level} onBack={onBack}/>}
+        {game.id==="situation"  && <SituationGame    level={level} onBack={onBack}/>}
+        {game.id==="debug"      && <DebugGame         level={level} onBack={onBack}/>}
+        {game.id==="sequence"   && <SequenceGame     level={level} onBack={onBack}/>}
+        {game.id==="numerical"  && <NumericalGame    level={level} onBack={onBack}/>}
+        {game.id==="maze"       && <MazeGame          level={level} onBack={onBack}/>}
+        {game.id==="arith"      && <ArithGame         level={level} onBack={onBack}/>}
+        {game.id==="pathfind"   && <PathfinderGame    level={level} onBack={onBack}/>}
+        {game.id==="geostudio"  && <GeoStudioGame    level={level} onBack={onBack}/>}
+        {game.id==="spacio"     && <SpacioGame        level={level} onBack={onBack}/>}
+        {game.id==="gridchall"  && <GridChalGame      level={level} onBack={onBack}/>}
+        {game.id==="motion"     && <MotionGame        level={level} onBack={onBack}/>}
+        {game.id==="switchchall"&& <SwitchGame        level={level} onBack={onBack}/>}
+        {game.id==="digitchall" && <DigitChalGame     level={level} onBack={onBack}/>}
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════════════
+   ORIGINAL GAMES (1–12)
+════════════════════════════════════════════════ */
+
+/* ── GAME 1: MEMORY RECALL ── */
+const MC=["#7C3AED","#EF4444","#22C55E","#F59E0B","#38BDF8","#EC4899","#FB923C","#84CC16"];
+function MemoryGame({level,onBack}){
+  const {size,showMs}={easy:{size:4,showMs:1400},medium:{size:6,showMs:900},hard:{size:8,showMs:550}}[level];
+  const T=5;const [seq,setSeq]=useState([]);const [inp,setInp]=useState([]);const [flash,setFlash]=useState(-1);const [phase,setPhase]=useState("idle");const [round,setRound]=useState(1);const [score,setScore]=useState(0);
+  const start=useCallback(()=>{const s=Array.from({length:size},()=>Math.floor(Math.random()*MC.length));setSeq(s);setInp([]);setPhase("showing");setFlash(-1);let i=0;const show=()=>{if(i<s.length){setFlash(i);setTimeout(()=>{setFlash(-1);i++;setTimeout(show,220);},showMs);}else setTimeout(()=>setPhase("input"),450);};setTimeout(show,600);},[size,showMs]);
+  useEffect(()=>{start();},[]);
+  const pick=ci=>{if(phase!=="input")return;const ni=[...inp,ci];if(ni[ni.length-1]!==seq[ni.length-1]){setPhase("wrong");setTimeout(()=>{setInp([]);setPhase("input");},700);return;}if(ni.length===seq.length){setScore(s=>s+1);if(round<T){setRound(r=>r+1);setTimeout(start,500);}else setPhase("done");return;}setInp(ni);};
+  if(phase==="done")return<Panel style={{padding:32}}><ResultScreen score={score} total={T} onRetry={()=>{setRound(1);setScore(0);start();}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:28}}><div style={{marginBottom:18}}><ScoreBar score={score} total={T}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:16}}>ROUND {round}/{T} — {phase==="showing"?"👀 WATCH":"🖱 REPEAT"}</div><div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:24}}>{MC.map((c,i)=>{const f=flash!==-1&&seq[flash]===i;return<button key={i} onClick={()=>pick(i)} style={{height:68,background:c,borderRadius:10,border:f?"4px solid #fff":"2px solid transparent",cursor:phase==="input"?"pointer":"default",opacity:phase==="showing"?(f?1:.28):1,transform:f?"scale(1.1)":"scale(1)",boxShadow:f?`0 0 25px ${c}`:"none",transition:"all .15s"}}/>;})}</div><div style={{display:"flex",gap:6,justifyContent:"center",flexWrap:"wrap"}}>{seq.map((_,i)=>{const d=i<inp.length,ok=d&&inp[i]===seq[i];return<div key={i} style={{width:14,height:14,borderRadius:"50%",background:d?(ok?"#22C55E":"#EF4444"):"#1E3A5F",border:`2px solid ${d?(ok?"#22C55E":"#EF4444"):"#334155"}`,transition:"all .2s"}}/>;})}</div>{phase==="wrong"&&<p style={{color:"#EF4444",fontFamily:"Orbitron",fontSize:12,textAlign:"center",marginTop:14,animation:"shake .3s ease"}}>✗ Wrong — try again!</p>}</Panel>);
+}
+
+/* ── GAME 2: DIGIT SPAN ── */
+function DigitSpanGame({level,onBack}){
+  const {len,showMs}={easy:{len:4,showMs:700},medium:{len:6,showMs:500},hard:{len:8,showMs:370}}[level];const T=5;
+  const [digits,setDigits]=useState([]);const [shown,setShown]=useState(-1);const [phase,setPhase]=useState("showing");const [input,setInput]=useState("");const [score,setScore]=useState(0);const [round,setRound]=useState(1);const [fb,setFb]=useState(null);
+  const newRound=useCallback(()=>{const d=Array.from({length:len},()=>Math.floor(Math.random()*10));setDigits(d);setInput("");setPhase("showing");setShown(-1);setFb(null);let i=0;const show=()=>{if(i<d.length){setShown(i);setTimeout(()=>{setShown(-1);i++;setTimeout(show,130);},showMs);}else setTimeout(()=>setPhase("input"),400);};setTimeout(show,500);},[len,showMs]);
+  useEffect(()=>{newRound();},[]);
+  const submit=()=>{const ok=input===digits.join("");setFb(ok?"correct":"wrong");if(ok)setScore(s=>s+1);setTimeout(()=>{if(round<T){setRound(r=>r+1);newRound();}else setPhase("done");},900);};
+  if(phase==="done")return<Panel style={{padding:32}}><ResultScreen score={score} total={T} onRetry={()=>{setRound(1);setScore(0);newRound();}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:32,maxWidth:480,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={T}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,textAlign:"center",marginBottom:24}}>ROUND {round}/{T}</div>{phase==="showing"?(<div style={{textAlign:"center"}}><p style={{color:"#64748B",marginBottom:28,fontSize:14}}>Memorise the sequence!</p><div style={{display:"flex",gap:10,justifyContent:"center"}}>{digits.map((d,i)=><div key={i} style={{width:52,height:64,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",background:shown===i?"rgba(124,58,237,.25)":"rgba(13,22,38,.7)",border:`2px solid ${shown===i?"#7C3AED":"#1E3A5F"}`,fontFamily:"Orbitron",fontSize:28,fontWeight:900,color:shown===i?"#7C3AED":"transparent",textShadow:shown===i?"0 0 20px #7C3AED":"none",transition:"all .15s"}}>{d}</div>)}</div></div>):(<div style={{textAlign:"center"}}><p style={{color:"#64748B",marginBottom:20,fontSize:14}}>Type the {len} digits in order</p><input value={input} onChange={e=>setInput(e.target.value.replace(/\D/g,"").slice(0,len))} onKeyDown={e=>e.key==="Enter"&&submit()} autoFocus maxLength={len} placeholder={"_".repeat(len)} style={{width:Math.min(len*40+40,320),padding:"16px 20px",textAlign:"center",fontSize:28,letterSpacing:10,background:fb==="correct"?"rgba(34,197,94,.15)":fb==="wrong"?"rgba(239,68,68,.15)":"rgba(30,58,95,.3)",border:`2px solid ${fb==="correct"?"#22C55E":fb==="wrong"?"#EF4444":"#1E3A5F"}`,borderRadius:12,color:"#E2E8F0",fontFamily:"Orbitron",display:"block",margin:"0 auto"}}/><Btn onClick={submit} style={{marginTop:20}}>✓ Submit</Btn>{fb&&<p style={{marginTop:12,color:fb==="correct"?"#22C55E":"#EF4444",fontFamily:"Orbitron",fontSize:13}}>{fb==="correct"?"✓ Correct!":`✗ Answer: ${digits.join("")}`}</p>}</div>)}</Panel>);
+}
+
+/* ── GAME 3: TOWER OF HANOI ── */
+const HCols=["#7C3AED","#EF4444","#22C55E","#F59E0B","#38BDF8","#EC4899"];
+function HanoiGame({level,onBack}){
+  const n={easy:3,medium:4,hard:5}[level];const opt=Math.pow(2,n)-1;
+  const init=()=>[Array.from({length:n},(_,i)=>n-i),[],[]];
+  const [pegs,setPegs]=useState(init);const [sel,setSel]=useState(null);const [moves,setMoves]=useState(0);const [done,setDone]=useState(false);
+  useEffect(()=>{if(pegs[2].length===n)setDone(true);},[pegs,n]);
+  const click=p=>{if(sel===null){if(pegs[p].length>0)setSel(p);}else if(sel===p){setSel(null);}else{const st=pegs[sel][pegs[sel].length-1],dt=pegs[p][pegs[p].length-1];if(pegs[p].length===0||dt>st){const np=pegs.map(a=>[...a]);np[p].push(np[sel].pop());setPegs(np);setMoves(m=>m+1);}setSel(null);}};
+  if(done)return<Panel style={{padding:32}}><ResultScreen score={moves<=opt*1.5?1:0} total={1} msg={`Solved in ${moves} moves (optimal: ${opt})`} onRetry={()=>{setPegs(init());setMoves(0);setDone(false);setSel(null);}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:28}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:20,fontFamily:"Orbitron",fontSize:14,flexWrap:"wrap",gap:10}}><span style={{color:"#94A3B8"}}>Moves: <span style={{color:"#7C3AED"}}>{moves}</span></span><span style={{color:"#94A3B8"}}>Optimal: <span style={{color:"#22C55E"}}>{opt}</span></span></div><p style={{color:"#475569",fontSize:13,textAlign:"center",marginBottom:20}}>Move ALL disks to PEG 3</p><div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}}>{pegs.map((peg,pi)=><div key={pi} onClick={()=>click(pi)} style={{cursor:"pointer",minHeight:220,background:sel===pi?"rgba(124,58,237,.15)":"rgba(13,22,38,.55)",border:`2px solid ${sel===pi?"#7C3AED":"#1E3A5F"}`,borderRadius:14,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",padding:"8px 8px 14px",position:"relative",transition:"all .2s"}}><div style={{position:"absolute",top:8,bottom:16,width:4,background:"#1E3A5F",borderRadius:2}}/>{peg.map((d,di)=><div key={di} style={{width:`${(d/(n+1))*80+12}%`,height:24,background:`linear-gradient(135deg,${HCols[(d-1)%HCols.length]},${HCols[d%HCols.length]})`,borderRadius:6,margin:"2px 0",position:"relative",zIndex:2,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"#fff"}}>{d}</div>)}<div style={{marginTop:8,fontFamily:"Orbitron",fontSize:10,color:"#334155",position:"relative",zIndex:2}}>PEG {pi+1}{pi===2?" 🎯":""}</div></div>)}</div></Panel>);
+}
+
+/* ── GAME 4: ARROW ATTENTION ── */
+const AS=["←","→","↑","↓"],AL=["← LEFT","→ RIGHT","↑ UP","↓ DOWN"];
+function ArrowGame({level,onBack}){
+  const {total,tMs}={easy:{total:10,tMs:5000},medium:{total:18,tMs:2800},hard:{total:25,tMs:1600}}[level];
+  const [score,setScore]=useState(0);const [cur,setCur]=useState(0);const [arrows,setArrows]=useState([]);const [target,setTarget]=useState(null);const [ans,setAns]=useState(null);const tRef=useRef(null);
+  const newQ=useCallback(()=>{clearTimeout(tRef.current);const c=Math.floor(Math.random()*4),f=Math.floor(Math.random()*4);const a=Array(5).fill(f);a[2]=c;setArrows(a);setTarget(c);setAns(null);tRef.current=setTimeout(()=>{setAns(-1);setCur(c=>c+1);},tMs);},[tMs]);
+  useEffect(()=>{newQ();return()=>clearTimeout(tRef.current);},[]);
+  const pick=i=>{if(ans!==null)return;clearTimeout(tRef.current);setAns(i);if(i===target)setScore(s=>s+1);setTimeout(()=>setCur(c=>c+1),500);};
+  useEffect(()=>{if(cur>0&&cur<total)setTimeout(newQ,350);},[cur]);
+  if(cur>=total)return<Panel style={{padding:32}}><ResultScreen score={score} total={total} onRetry={()=>{setScore(0);setCur(0);setAns(null);setTimeout(newQ,100);}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:28,maxWidth:480,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={total}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,textAlign:"center",marginBottom:14}}>Q {cur+1}/{total} — CLICK CENTRE ARROW DIRECTION</div><div style={{display:"flex",justifyContent:"center",gap:6,margin:"24px 0",background:"rgba(13,22,38,.7)",padding:"20px",borderRadius:12}}>{arrows.map((a,i)=><span key={i} style={{color:i===2?"#7C3AED":"#1E3A5F",textShadow:i===2?"0 0 18px #7C3AED":"none",fontSize:i===2?46:34}}>{AS[a]}</span>)}</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{AL.map((d,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(ans!==null){if(i===target){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===ans&&ans>=0){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"18px",fontSize:20,background:bg,border:bdr,borderRadius:10,cursor:"pointer",color:col,fontWeight:700}}>{d}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 5: REFLEX ── */
+function ReflexGame({level,onBack}){
+  const {targets,lifeMs}={easy:{targets:10,lifeMs:2200},medium:{targets:16,lifeMs:1300},hard:{targets:22,lifeMs:750}}[level];
+  const [circles,setC]=useState([]);const [score,setScore]=useState(0);const [missed,setMissed]=useState(0);const [spawned,setSpawned]=useState(0);const [done,setDone]=useState(false);const iRef=useRef(0);const tRef=useRef({});
+  const spawn=useCallback(()=>{if(spawned>=targets)return;const id=iRef.current++;setC(c=>[...c,{id,x:8+Math.random()*78,y:8+Math.random()*78,color:["#7C3AED","#EF4444","#22C55E","#F59E0B","#38BDF8","#EC4899"][Math.floor(Math.random()*6)]}]);tRef.current[id]=setTimeout(()=>{setC(c=>c.filter(x=>x.id!==id));setMissed(m=>m+1);delete tRef.current[id];},lifeMs);setSpawned(s=>s+1);},[spawned,targets,lifeMs]);
+  useEffect(()=>{const t=setTimeout(spawn,spawned===0?500:650);return()=>clearTimeout(t);},[spawned]);
+  useEffect(()=>{if(spawned>=targets&&circles.length===0)setDone(true);},[spawned,circles,targets]);
+  const hit=id=>{clearTimeout(tRef.current[id]);delete tRef.current[id];setC(c=>c.filter(x=>x.id!==id));setScore(s=>s+1);};
+  if(done)return<Panel style={{padding:32}}><ResultScreen score={score} total={targets} msg={`Hit: ${score} · Missed: ${missed}`} onRetry={()=>{setC([]);setScore(0);setMissed(0);setSpawned(0);setDone(false);}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:16}}><div style={{padding:"0 12px 12px",display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8}}><ScoreBar score={score} total={targets}/><div style={{display:"flex",gap:14,fontFamily:"Orbitron",fontSize:12}}><span style={{color:"#22C55E"}}>HIT {score}</span><span style={{color:"#EF4444"}}>MISS {missed}</span></div></div><p style={{color:"#475569",fontSize:12,textAlign:"center",marginBottom:8}}>Tap circles before they vanish!</p><div style={{position:"relative",width:"100%",paddingBottom:"65%",background:"rgba(5,10,20,.9)",borderRadius:12,overflow:"hidden"}}>{circles.map(c=><button key={c.id} onClick={()=>hit(c.id)} style={{position:"absolute",left:`${c.x}%`,top:`${c.y}%`,width:52,height:52,borderRadius:"50%",background:`radial-gradient(circle at 35% 35%,${c.color}cc,${c.color})`,border:"none",cursor:"pointer",transform:"translate(-50%,-50%)",boxShadow:`0 0 22px ${c.color}88`,animation:`pulse ${lifeMs/1000}s linear forwards`,fontSize:20}}>●</button>)}</div></Panel>);
+}
+
+/* ── GAME 6: PATTERN RECOGNITION ── */
+const PD={
+  easy:[{s:[2,4,6,8],o:[10,9,11,12],a:0},{s:[1,3,6,10],o:[15,14,16,13],a:0},{s:[100,50,25,12.5],o:[6,6.25,7,5.5],a:1},{s:["A","C","E","G"],o:["H","I","J","K"],a:1},{s:[1,1,2,3,5],o:[8,7,9,6],a:0},{s:[3,9,27,81],o:[243,180,162,200],a:0}],
+  medium:[{s:[2,6,12,20,30],o:[40,42,44,38],a:1},{s:[3,8,15,24,35],o:[46,48,50,44],a:1},{s:[1,4,9,16,25],o:[36,32,30,34],a:0},{s:["Z","X","V","T"],o:["S","R","Q","P"],a:1},{s:[256,64,16,4],o:[1,2,0.5,3],a:0},{s:[7,14,28,56,112],o:[168,224,196,210],a:1}],
+  hard:[{s:[2,3,5,8,13],o:[21,20,19,22],a:0},{s:[1,2,6,24,120],o:[720,620,700,740],a:0},{s:[0,1,3,6,10,15],o:[21,20,22,19],a:0},{s:[4,7,13,25,49],o:[97,96,98,100],a:0},{s:[1,11,21,1211],o:["111221","112221","111211","112211"],a:0},{s:[3,5,11,29,83],o:[245,248,243,250],a:0}],
+};
+function PatternGame({level,onBack}){
+  const qs=PD[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},900);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:32,maxWidth:560,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:18}}>Q {cur+1}/{qs.length} — WHAT COMES NEXT?</div><div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap",marginBottom:28,padding:"18px",background:"rgba(13,22,38,.7)",borderRadius:12}}>{q.s.map((v,i)=><span key={i} style={{fontFamily:"Orbitron",fontSize:20,fontWeight:700,background:"rgba(124,58,237,.18)",padding:"8px 14px",borderRadius:8,border:"1px solid #7C3AED33",color:"#E2E8F0"}}>{v}</span>)}<span style={{fontFamily:"Orbitron",fontSize:20,fontWeight:700,background:"rgba(30,58,95,.4)",padding:"8px 14px",borderRadius:8,border:"2px dashed #334155",color:"#334155"}}>?</span></div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:16,background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"Orbitron",fontSize:18,fontWeight:700,transition:"all .2s"}}>{o}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 7: BALLOON RISK ── */
+function BalloonGame({level,onBack}){
+  const {pB,pI,mx}={easy:{pB:.06,pI:.008,mx:14},medium:{pB:.10,pI:.012,mx:11},hard:{pB:.15,pI:.018,mx:9}}[level];const maxR=6;
+  const [pumps,setPumps]=useState(0);const [banked,setBanked]=useState(0);const [round,setRound]=useState(1);const [status,setStatus]=useState("active");
+  const pop=()=>setStatus("popped");
+  const pump=()=>{if(pumps>=mx){pop();return;}if(Math.random()<pB+pumps*pI){pop();return;}setPumps(p=>p+1);};
+  const bank=()=>{setBanked(b=>b+pumps*10);if(round>=maxR)setStatus("done");else{setRound(r=>r+1);setPumps(0);}};
+  const next=()=>{if(round>=maxR)setStatus("done");else{setRound(r=>r+1);setPumps(0);setStatus("active");}};
+  if(status==="done")return<Panel style={{padding:32}}><ResultScreen score={Math.round((banked/(mx*10*maxR))*10)} total={10} msg={`Total banked: ${banked} points`} onRetry={()=>{setPumps(0);setBanked(0);setRound(1);setStatus("active");}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:28,maxWidth:480,margin:"0 auto",textAlign:"center"}}><div style={{display:"flex",justifyContent:"space-between",fontFamily:"Orbitron",fontSize:13,marginBottom:20,flexWrap:"wrap",gap:8}}><span style={{color:"#94A3B8"}}>Round <span style={{color:"#7C3AED"}}>{round}/{maxR}</span></span><span style={{color:"#94A3B8"}}>Banked <span style={{color:"#22C55E"}}>{banked} pts</span></span></div>{status==="active"&&<><p style={{color:"#475569",fontSize:13,marginBottom:6}}>Each pump = +10 pts, but pop risk increases!</p><p style={{color:"#F59E0B",fontFamily:"Orbitron",fontSize:15,marginBottom:20,fontWeight:700}}>{pumps*10} pts · {pumps}/{mx} pumps</p><div style={{display:"flex",justifyContent:"center",alignItems:"center",height:200,marginBottom:16}}><div style={{width:60+pumps*8,height:(60+pumps*8)*1.15,borderRadius:"50% 50% 50% 50% / 60% 60% 40% 40%",background:"radial-gradient(circle at 35% 30%,#F472B6,#7C3AED)",boxShadow:`0 0 ${pumps*4}px #EC489988`,transition:"all .25s cubic-bezier(.68,-.55,.27,1.55)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28}}>🎈</div></div><div style={{marginBottom:20}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#475569",fontFamily:"Orbitron",marginBottom:4}}><span>POP RISK</span><span style={{color:"#EF4444"}}>{Math.round((pB+pumps*pI)*100)}%</span></div><div style={{height:6,background:"#0F2040",borderRadius:3,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.min((pB+pumps*pI)*200,100)}%`,background:"linear-gradient(90deg,#22C55E,#F59E0B,#EF4444)",borderRadius:3,transition:"width .3s"}}/></div></div><div style={{display:"flex",gap:12,justifyContent:"center"}}><Btn onClick={pump}>💨 Pump</Btn>{pumps>0&&<Btn onClick={bank} variant="success">🏦 Bank {pumps*10}</Btn>}</div></>}{status==="popped"&&<><div style={{fontSize:72,marginBottom:16,animation:"bounce .5s ease"}}>💥</div><p style={{color:"#EF4444",fontFamily:"Orbitron",fontSize:20,fontWeight:900,marginBottom:8}}>POPPED!</p><p style={{color:"#475569",marginBottom:24}}>Lost {pumps*10} potential points</p><Btn onClick={next} variant="orange">{round<maxR?"Next Balloon →":"See Results"}</Btn></>}</Panel>);
+}
+
+/* ── GAME 8: EMOTION ── */
+const ED={
+  easy:[{s:"Friend jumping up and down, smiling widely after receiving great news.",o:["Joy","Anger","Sadness","Fear"],a:0},{s:"Person sitting alone, crying quietly, avoiding eye contact.",o:["Jealousy","Sadness","Boredom","Joy"],a:1},{s:"Eyes go wide, person freezes, heart pounding.",o:["Excitement","Disgust","Fear","Joy"],a:2},{s:"Colleague slams fist, raises voice at slow progress.",o:["Happiness","Anger","Surprise","Disgust"],a:1},{s:"Person wrinkles nose and backs away from an unpleasant smell.",o:["Disgust","Joy","Anger","Sadness"],a:0}],
+  medium:[{s:"Colleague got promotion you worked hard for. Knot in your stomach.",o:["Envy","Pride","Shame","Relief"],a:0},{s:"Finished huge project — emotionally drained but deeply satisfied.",o:["Exhaustion","Pride","Guilt","Regret"],a:1},{s:"Said something unkind and can't stop replaying it in your mind.",o:["Anger","Envy","Guilt","Embarrassment"],a:2},{s:"Asked to speak to 500 people tomorrow. Palms sweating.",o:["Excitement","Anxiety","Anger","Contempt"],a:1},{s:"Receive unexpected praise. Feel warmth and surge of confidence.",o:["Surprise","Pride","Relief","Gratitude"],a:3}],
+  hard:[{s:"Friend cancels plans again. You say it's fine but feel hollow inside.",o:["Repressed Anger","Content","Indifference","Nostalgia"],a:0},{s:"Helping a stranger — quiet warmth with no expectation of reward.",o:["Altruism","Empathy","Sympathy","Moral elevation"],a:3},{s:"Watching child walk for the first time — joy mixed with time passing.",o:["Bittersweet pride","Pure Joy","Nostalgia","Relief"],a:0},{s:"Completing a difficult task no-one else knows about.",o:["Vanity","Intrinsic pride","Covert pride","Smugness"],a:1},{s:"Despite being wronged, you choose to forgive and feel lighter.",o:["Tolerance","Compassion","Catharsis","Moral superiority"],a:2}],
+};
+function EmotionGame({level,onBack}){
+  const qs=ED[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},1000);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:28,maxWidth:620,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:18}}>SCENARIO {cur+1}/{qs.length}</div><div style={{background:"rgba(30,58,95,.22)",borderLeft:"4px solid #7C3AED",padding:"18px 20px",borderRadius:8,marginBottom:24,lineHeight:1.75,fontSize:15,color:"#CBD5E1"}}>{q.s}</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"14px 16px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"Rajdhani",fontSize:15,fontWeight:600,transition:"all .2s",textAlign:"left"}}>{o}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 9: SITUATIONAL JUDGMENT ── */
+const SD={
+  easy:[{s:"Manager asks you to skip lunch for a non-urgent task.",o:["Refuse angrily","Ask to reschedule after lunch","Skip without question","Ignore the request"],a:1,w:"Polite negotiation is professional."},{s:"Colleague taking credit for your work in a meeting.",o:["Stay silent","Shout at them","Calmly clarify your contribution","Complain to HR"],a:2,w:"Address it professionally on the spot."},{s:"Vague assignment with no deadline given.",o:["Wait indefinitely","Guess and submit","Ask for clarification","Ignore it"],a:2,w:"Clarity prevents wasted effort."}],
+  medium:[{s:"Two senior managers give conflicting instructions on the same project.",o:["Follow senior one silently","Do both tasks","Escalate and request alignment","Pick easier one"],a:2,w:"Escalation resolves conflict professionally."},{s:"Teammate struggling but deadlines are tight.",o:["Offer specific targeted help","Ignore it","Tell manager immediately","Take over their work"],a:0,w:"Small help maintains team momentum."},{s:"Client sends angry email with false accusations.",o:["Reply defending yourself","Forward to manager only","Acknowledge, fact-check, respond calmly","Delete it"],a:2,w:"Calm factual responses preserve relationships."}],
+  hard:[{s:"Team using unofficial shortcut that violates policy but saves time.",o:["Report immediately","Ignore it","Raise with manager, propose policy review","Keep using it"],a:2,w:"Balance compliance with pragmatic improvement."},{s:"Promoted above more experienced colleague who also applied.",o:["Avoid them","Acknowledge their experience, seek their input","Prove yourself independently","Apologise"],a:1,w:"Leverages expertise and builds trust."},{s:"In meeting you see strategy will fail per your analysis.",o:["Stay quiet","Object loudly","Share analysis privately after","Wait until it fails"],a:2,w:"Diplomatic candour protects outcomes."}],
+};
+function SituationGame({level,onBack}){
+  const qs=SD[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},1300);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:28,maxWidth:660,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:18}}>SCENARIO {cur+1}/{qs.length}</div><div style={{background:"rgba(30,58,95,.22)",borderLeft:"4px solid #F59E0B",padding:"18px 20px",borderRadius:8,marginBottom:24,lineHeight:1.75,fontSize:15,color:"#CBD5E1"}}>{q.s}</div><div style={{display:"flex",flexDirection:"column",gap:10}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"14px 18px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"Rajdhani",fontSize:15,fontWeight:600,transition:"all .2s",textAlign:"left"}}><span style={{color:"#334155",marginRight:8,fontFamily:"Orbitron",fontSize:12}}>{String.fromCharCode(65+i)}.</span>{o}{sel!==null&&i===q.a&&<span style={{display:"block",fontSize:12,color:"#22C55E99",marginTop:5}}>✓ {q.w}</span>}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 10: CODE DEBUG ── */
+const BD={
+  easy:[{code:`for i in range(5)\n    print(i)`,q:"Syntax error?",o:["Missing colon after range(5)","Wrong indentation","print→Print","Missing parentheses"],a:0},{code:`x = 10\nif x = 10:\n    print("ten")`,q:"Find the bug:",o:["Missing quotes","Should use == not =","Wrong indentation","x is undefined"],a:1},{code:`def add(a, b)\n    return a + b`,q:"What's missing?",o:["Colon after )","Return type","Parentheses","Indentation"],a:0},{code:`print("Sum:", 2 + "3")`,q:"What error?",o:["Syntax error","TypeError","No error","NameError"],a:1}],
+  medium:[{code:`arr = [1,2,3,4,5]\nfor i in range(len(arr)):\n    print(arr[i+1])`,q:"What error?",o:["Syntax error","IndexError on last iteration","TypeError","No error"],a:1},{code:`def factorial(n):\n    if n==0: return 1\n    return n * factorial(n)`,q:"Bug?",o:["Wrong base case","Missing return","Infinite recursion — should be factorial(n-1)","Syntax error"],a:2},{code:`x = [1,2,3]\ny = x\ny.append(4)\nprint(x)`,q:"What does x print?",o:["[1,2,3]","[1,2,3,4]","Error","[4]"],a:1}],
+  hard:[{code:`async def fetch():\n    result = await get_data()\n\nfetch()`,q:"What's wrong calling fetch()?",o:["Must be awaited or run in event loop","Should be sync","No error","Must return something"],a:0},{code:`class Counter:\n    count = 0\n    def increment(self):\n        count += 1`,q:"Bug?",o:["Missing return","Should be self.count += 1","count not initialized","Needs @property"],a:1},{code:`nums=[1,2,3]\nsquares=map(x:x**2,nums)\nprint(list(squares))`,q:"Fix the lambda:",o:["map(lambda x: x**2, nums)","map(x => x**2, nums)","map(def x: x**2, nums)","map((x)->x**2,nums)"],a:0}],
+};
+function DebugGame({level,onBack}){
+  const qs=BD[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},1100);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:28,maxWidth:660,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:14}}>BUG {cur+1}/{qs.length}</div><pre style={{background:"#020810",border:"1px solid #0F2040",borderRadius:10,padding:"20px 22px",fontFamily:"'Courier New',monospace",fontSize:14,color:"#22C55E",marginBottom:20,whiteSpace:"pre-wrap",lineHeight:1.6,overflowX:"auto"}}>{q.code}</pre><p style={{color:"#E2E8F0",fontSize:16,fontWeight:700,marginBottom:18}}>{q.q}</p><div style={{display:"flex",flexDirection:"column",gap:10}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"12px 18px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"'Courier New',monospace",fontSize:13,transition:"all .2s",textAlign:"left"}}>{o}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 11: LOGICAL SEQUENCE ── */
+const SQD={
+  easy:[{q:"2, 4, 6, 8, __",o:["9","10","11","12"],a:1},{q:"1, 4, 9, 16, __",o:["20","25","24","23"],a:1},{q:"A, C, E, G, __",o:["H","I","J","K"],a:1},{q:"3, 6, 12, 24, __",o:["36","48","42","40"],a:1},{q:"Z, Y, X, W, __",o:["U","V","T","S"],a:1}],
+  medium:[{q:"1, 1, 2, 3, 5, 8, __",o:["12","13","11","14"],a:1},{q:"2, 5, 10, 17, 26, __",o:["35","37","36","38"],a:1},{q:"1, 8, 27, 64, __",o:["100","125","120","128"],a:1},{q:"3, 7, 13, 21, 31, __",o:["43","41","45","47"],a:0},{q:"2, 6, 18, 54, __",o:["108","162","216","180"],a:1}],
+  hard:[{q:"2, 3, 5, 7, 11, 13, __",o:["15","17","16","19"],a:1},{q:"1, 3, 7, 15, 31, __",o:["62","63","61","60"],a:1},{q:"1, 2, 6, 24, 120, __",o:["600","720","840","480"],a:1},{q:"4, 6, 9, 13, 18, __",o:["23","24","25","26"],a:1},{q:"1, 2, 4, 7, 11, 16, __",o:["20","22","21","23"],a:1}],
+};
+function SequenceGame({level,onBack}){
+  const qs=SQD[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},850);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:28,maxWidth:520,margin:"0 auto"}}><div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:18}}>Q {cur+1}/{qs.length} — COMPLETE THE SEQUENCE</div><div style={{textAlign:"center",fontSize:22,fontFamily:"Orbitron",fontWeight:700,marginBottom:28,background:"rgba(13,22,38,.8)",padding:"22px 18px",borderRadius:12,letterSpacing:5,color:"#E2E8F0",border:"1px solid #1E3A5F"}}>{q.q}</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:16,background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"Orbitron",fontSize:20,fontWeight:700,transition:"all .2s"}}>{o}</button>;})} </div></Panel>);
+}
+
+/* ── GAME 12: NUMERICAL REASONING ── */
+const ND={
+  easy:[{q:"Shirt ₹450 with 10% discount. Final price?",o:["₹400","₹405","₹395","₹410"],a:1,t:30},{q:"Average of 12,18,24,30?",o:["20","21","22","23"],a:1,t:25},{q:"₹1200 at 5% SI for 2 years. Interest?",o:["₹100","₹120","₹110","₹130"],a:1,t:30},{q:"If 25% of x = 75, then x = ?",o:["200","250","300","350"],a:2,t:25}],
+  medium:[{q:"A does job in 12 days, B in 18. Together?",o:["7","7.2","6.5","8"],a:1,t:40},{q:"Price up 20% then down 20%. Net change?",o:["0%","-4%","+4%","-2%"],a:1,t:35},{q:"Sum of first 20 natural numbers?",o:["200","210","190","220"],a:1,t:25},{q:"A+B=40, A−B=10. A×B=?",o:["375","400","350","425"],a:0,t:40}],
+  hard:[{q:"CI on ₹8000 at 10% p.a. for 2 years?",o:["₹1600","₹1680","₹1700","₹1760"],a:1,t:40},{q:"Fill pipe: 8h. Drain: 12h. Both open?",o:["20h","24h","18h","16h"],a:1,t:40},{q:"Train 300m at 72km/h crosses 200m bridge. Time?",o:["25s","20s","30s","35s"],a:0,t:40},{q:"x²−5x+6=0. Sum of roots?",o:["5","6","−5","−6"],a:0,t:30}],
+};
+function NumericalGame({level,onBack}){
+  const qs=ND[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);const [time,setTime]=useState(qs[0].t);const tRef=useRef(null);
+  useEffect(()=>{setTime(qs[cur]?.t||30);setSel(null);},[cur]);
+  useEffect(()=>{clearInterval(tRef.current);tRef.current=setInterval(()=>{setTime(t=>{if(t<=1){clearInterval(tRef.current);setSel(-1);setTimeout(()=>{if(cur+1<qs.length)setCur(c=>c+1);else setCur(qs.length);},900);return 0;}return t-1;});},1000);return()=>clearInterval(tRef.current);},[cur]);
+  const pick=i=>{if(sel!==null)return;clearInterval(tRef.current);setSel(i);if(i===qs[cur].a)setScore(s=>s+1);setTimeout(()=>{if(cur+1<qs.length)setCur(c=>c+1);else setCur(qs.length);},900);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  return(<Panel style={{padding:28,maxWidth:600,margin:"0 auto"}}><div style={{marginBottom:14}}><ScoreBar score={score} total={qs.length}/></div><div style={{marginBottom:18}}><Timer seconds={time} max={q.t}/></div><div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:16}}>Q {cur+1}/{qs.length}</div><div style={{background:"rgba(30,58,95,.22)",padding:"18px 22px",borderRadius:10,marginBottom:22,fontSize:16,lineHeight:1.7,borderLeft:"4px solid #0EA5E9",color:"#CBD5E1"}}>{q.q}</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{q.o.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.a){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel&&sel!==-1){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"14px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontFamily:"Rajdhani",fontSize:15,fontWeight:600,transition:"all .2s",textAlign:"left"}}>{String.fromCharCode(65+i)}. {o}</button>;})} </div>{sel===-1&&<p style={{color:"#F59E0B",fontFamily:"Orbitron",fontSize:12,textAlign:"center",marginTop:14}}>⏰ Time's up! Answer: {q.o[q.a]}</p>}</Panel>);
+}
+
+/* ════════════════════════════════════════════════
+   NEW GAMES (13–21)
+════════════════════════════════════════════════ */
+
+/* ══ GAME 13: KEY MAZE CHALLENGE ══ */
+const MAZE_DATA={
+  easy:{rows:9,cols:9,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[1,0],[1,4],[1,8],[2,0],[2,2],[2,4],[2,6],[2,8],[3,0],[3,2],[3,4],[3,8],[4,0],[4,2],[4,3],[4,4],[4,5],[4,6],[4,8],[5,0],[5,8],[6,0],[6,3],[6,5],[6,6],[6,8],[7,0],[7,4],[7,8],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8]],keys:[[3,5],[5,6]],start:[1,1],exit:[7,7]},
+  medium:{rows:11,cols:11,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[1,0],[1,4],[1,10],[2,0],[2,2],[2,4],[2,6],[2,8],[2,10],[3,0],[3,2],[3,8],[3,10],[4,0],[4,2],[4,3],[4,4],[4,5],[4,8],[4,10],[5,0],[5,10],[6,0],[6,2],[6,4],[6,6],[6,10],[7,0],[7,2],[7,6],[7,10],[8,0],[8,2],[8,4],[8,6],[8,10],[9,0],[9,4],[9,10],[10,0],[10,1],[10,2],[10,3],[10,4],[10,5],[10,6],[10,7],[10,8],[10,9],[10,10]],keys:[[3,5],[5,5],[7,8]],start:[1,1],exit:[9,9]},
+  hard:{rows:11,cols:11,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[1,0],[1,2],[1,6],[1,10],[2,0],[2,2],[2,4],[2,6],[2,8],[2,10],[3,0],[3,4],[3,6],[3,10],[4,0],[4,2],[4,3],[4,4],[4,6],[4,10],[5,0],[5,2],[5,6],[5,8],[5,10],[6,0],[6,4],[6,6],[6,8],[6,10],[7,0],[7,2],[7,4],[7,10],[8,0],[8,2],[8,4],[8,6],[8,8],[8,10],[9,0],[9,6],[9,10],[10,0],[10,1],[10,2],[10,3],[10,4],[10,5],[10,6],[10,7],[10,8],[10,9],[10,10]],keys:[[1,4],[3,2],[5,4],[7,8]],start:[1,1],exit:[9,9]},
+};
+function MazeGame({level,onBack}){
+  const D=MAZE_DATA[level];
+  const wallSet=new Set(D.walls.map(([r,c])=>`${r},${c}`));
+  const isWall=(r,c)=>wallSet.has(`${r},${c}`);
+  const [pos,setPos]=useState([...D.start]);
+  const [collectedKeys,setCK]=useState(new Set());
+  const [moves,setMoves]=useState(0);const [won,setWon]=useState(false);const [msg,setMsg]=useState("");
+
+  const move=useCallback((dr,dc)=>{
+    const [r,c]=[pos[0]+dr,pos[1]+dc];
+    if(r<0||r>=D.rows||c<0||c>=D.cols){return;}
+    if(isWall(r,c)){setMsg("🚫 Wall!");setTimeout(()=>setMsg(""),500);return;}
+    const newCK=new Set(collectedKeys);
+    const keyIdx=D.keys.findIndex(([kr,kc])=>kr===r&&kc===c&&!newCK.has(`${kr},${kc}`));
+    if(keyIdx!==-1) newCK.add(`${r},${c}`);
+    setPos([r,c]);setCK(newCK);setMoves(m=>m+1);setMsg("");
+    if(r===D.exit[0]&&c===D.exit[1]){
+      if(newCK.size>=D.keys.length) setWon(true);
+      else{setMsg(`🔑 Collect all ${D.keys.length} keys first!`);setTimeout(()=>setMsg(""),1500);}
+    }
+  },[pos,collectedKeys,D]);
+
+  useEffect(()=>{
+    const h=e=>{
+      if(e.key==="ArrowUp"||e.key==="w"){e.preventDefault();move(-1,0);}
+      if(e.key==="ArrowDown"||e.key==="s"){e.preventDefault();move(1,0);}
+      if(e.key==="ArrowLeft"||e.key==="a"){e.preventDefault();move(0,-1);}
+      if(e.key==="ArrowRight"||e.key==="d"){e.preventDefault();move(0,1);}
+    };
+    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h);
+  },[move]);
+
+  const reset=()=>{setPos([...D.start]);setCK(new Set());setMoves(0);setWon(false);setMsg("");};
+  if(won)return<Panel style={{padding:32}}><ResultScreen score={1} total={1} msg={`Escaped in ${moves} moves! All ${D.keys.length} keys collected!`} onRetry={reset} onBack={onBack}/></Panel>;
+
+  const cs=level==="easy"?44:36;
+  return(
+    <Panel style={{padding:20}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:10,fontFamily:"Orbitron",fontSize:13,flexWrap:"wrap",gap:8}}>
+        <span style={{color:"#94A3B8"}}>Keys: <span style={{color:"#F59E0B"}}>{collectedKeys.size}/{D.keys.length} 🔑</span></span>
+        <span style={{color:"#94A3B8"}}>Moves: <span style={{color:"#7C3AED"}}>{moves}</span></span>
+      </div>
+      {msg&&<div style={{textAlign:"center",color:"#EF4444",fontFamily:"Orbitron",fontSize:12,marginBottom:8,animation:"shake .3s ease"}}>{msg}</div>}
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:14,overflow:"auto"}}>
+        {Array.from({length:D.rows},(_,r)=>(
+          <div key={r} style={{display:"flex"}}>
+            {Array.from({length:D.cols},(_,c)=>{
+              const isP=pos[0]===r&&pos[1]===c,isE=r===D.exit[0]&&c===D.exit[1],isK=D.keys.some(([kr,kc])=>kr===r&&kc===c&&!collectedKeys.has(`${kr},${kc}`)),isSt=r===D.start[0]&&c===D.start[1]&&!isP;
+              let bg=isWall(r,c)?"#0A1628":isP?"#7C3AED":isE?"#22C55E55":isSt?"#38BDF822":"#0D1626";
+              return<div key={c} style={{width:cs,height:cs,background:bg,border:`1px solid #030A1A`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:cs*0.45,borderRadius:isP?6:2}}>
+                {isP?"😊":isE?"🚪":isK?"🔑":isSt?"·":""}
+              </div>;
+            })}
+          </div>
+        ))}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6,maxWidth:150,margin:"0 auto 8px"}}>
+        <div/><button onClick={()=>move(-1,0)} style={{background:"rgba(16,185,129,.2)",border:"1px solid #10B98133",borderRadius:8,color:"#10B981",fontSize:18,padding:"8px",cursor:"pointer"}}>↑</button><div/>
+        <button onClick={()=>move(0,-1)} style={{background:"rgba(16,185,129,.2)",border:"1px solid #10B98133",borderRadius:8,color:"#10B981",fontSize:18,padding:"8px",cursor:"pointer"}}>←</button>
+        <button onClick={()=>move(1,0)} style={{background:"rgba(16,185,129,.2)",border:"1px solid #10B98133",borderRadius:8,color:"#10B981",fontSize:18,padding:"8px",cursor:"pointer"}}>↓</button>
+        <button onClick={()=>move(0,1)} style={{background:"rgba(16,185,129,.2)",border:"1px solid #10B98133",borderRadius:8,color:"#10B981",fontSize:18,padding:"8px",cursor:"pointer"}}>→</button>
+      </div>
+      <p style={{textAlign:"center",color:"#334155",fontSize:11,marginTop:4,fontFamily:"Orbitron"}}>Arrow keys / WASD to move</p>
+    </Panel>
+  );
+}
+
+/* ══ GAME 14: ARITHMETIC DUEL ══ */
+function ArithGame({level,onBack}){
+  const {ops,maxN,tpq,total}={easy:{ops:["+","-"],maxN:20,tpq:8,total:12},medium:{ops:["+","-","×"],maxN:50,tpq:5,total:15},hard:{ops:["+","-","×","÷"],maxN:100,tpq:3,total:20}}[level];
+  const mkQ=useCallback(()=>{
+    const op=ops[Math.floor(Math.random()*ops.length)];let a,b,ans;
+    if(op==="÷"){b=Math.floor(Math.random()*9)+2;a=b*(Math.floor(Math.random()*9)+1);ans=a/b;}
+    else if(op==="×"){a=Math.floor(Math.random()*12)+1;b=Math.floor(Math.random()*12)+1;ans=a*b;}
+    else if(op==="-"){a=Math.floor(Math.random()*maxN)+1;b=Math.floor(Math.random()*a)+1;ans=a-b;}
+    else{a=Math.floor(Math.random()*maxN)+1;b=Math.floor(Math.random()*maxN)+1;ans=a+b;}
+    const ws=new Set();while(ws.size<3){const w=ans+Math.floor(Math.random()*11)-5;if(w!==ans&&w>=0)ws.add(w);}
+    const opts=[ans,...ws].sort(()=>Math.random()-.5);
+    return{expr:`${a} ${op} ${b}`,ans,opts,ci:opts.indexOf(ans)};
+  },[ops,maxN]);
+  const [q,setQ]=useState(mkQ);const [score,setScore]=useState(0);const [cur,setCur]=useState(0);const [sel,setSel]=useState(null);const [tL,setTL]=useState(tpq);const [streak,setStreak]=useState(0);const [maxSt,setMaxSt]=useState(0);const tRef=useRef(null);
+  useEffect(()=>{setTL(tpq);setSel(null);},[cur]);
+  useEffect(()=>{clearInterval(tRef.current);tRef.current=setInterval(()=>setTL(t=>{if(t<=1){clearInterval(tRef.current);setSel(-1);setStreak(0);setTimeout(()=>{setCur(c=>c+1);setQ(mkQ());},700);return 0;}return t-1;}),1000);return()=>clearInterval(tRef.current);},[cur,tpq]);
+  const pick=i=>{if(sel!==null)return;clearInterval(tRef.current);setSel(i);if(i===q.ci){setScore(s=>s+1);const ns=streak+1;setStreak(ns);setMaxSt(m=>Math.max(m,ns));}else setStreak(0);setTimeout(()=>{setCur(c=>c+1);setQ(mkQ());},700);};
+  if(cur>=total)return<Panel style={{padding:32}}><ResultScreen score={score} total={total} msg={`Best streak: ${maxSt} 🔥`} onRetry={()=>{setScore(0);setCur(0);setStreak(0);setMaxSt(0);setQ(mkQ());}} onBack={onBack}/></Panel>;
+  return(<Panel style={{padding:28,maxWidth:520,margin:"0 auto"}}><div style={{marginBottom:14}}><ScoreBar score={score} total={total}/></div><div style={{marginBottom:14}}><Timer seconds={tL} max={tpq}/></div><div style={{display:"flex",justifyContent:"space-between",marginBottom:24,fontFamily:"Orbitron",fontSize:12}}><span style={{color:"#475569"}}>Q {cur+1}/{total}</span>{streak>1&&<span style={{color:"#F97316"}}>🔥 Streak ×{streak}</span>}</div><div style={{textAlign:"center",fontFamily:"Orbitron",fontSize:42,fontWeight:900,color:"#E2E8F0",marginBottom:28,padding:"24px",background:"rgba(13,22,38,.8)",borderRadius:16,border:"1px solid #1E3A5F",letterSpacing:4}}>{q.expr} = <span style={{color:"#F97316"}}>?</span></div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{q.opts.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";if(sel!==null){if(i===q.ci){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel&&sel>=0){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"18px",background:bg,border:bdr,borderRadius:12,color:col,cursor:"pointer",fontFamily:"Orbitron",fontSize:22,fontWeight:700,transition:"all .18s"}}>{o}</button>;})} </div>{sel===-1&&<p style={{color:"#EF4444",fontFamily:"Orbitron",fontSize:12,textAlign:"center",marginTop:14}}>⏰ Answer: {q.ans}</p>}</Panel>);
+}
+
+/* ══ GAME 16: GEOSTUDIO CHALLENGE ══ */
+const GSYMS=["●","■","▲","★","♦","◆"];
+const SCOLS={"●":"#7C3AED","■":"#EF4444","▲":"#22C55E","★":"#F59E0B","♦":"#38BDF8","◆":"#EC4899"};
+function makeGeo(size){
+  const syms=GSYMS.slice(0,size);
+  const g=[];
+  for(let r=0;r<size;r++) g.push(syms.map((_,c)=>syms[(r+c)%size]));
+  // shuffle rows
+  for(let i=size-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[g[i],g[j]]=[g[j],g[i]];}
+  const row=Math.floor(Math.random()*size),col=Math.floor(Math.random()*size);
+  const ans=g[row][col];g[row][col]="?";
+  const ws=new Set();const oth=syms.filter(s=>s!==ans);
+  while(ws.size<3) ws.add(oth[Math.floor(Math.random()*oth.length)]);
+  const opts=[ans,...ws].sort(()=>Math.random()-.5);
+  return{grid:g,ans,opts,ci:opts.indexOf(ans)};
+}
+function GeoStudioGame({level,onBack}){
+  const size={easy:4,medium:5,hard:6}[level];const T=5;
+  const [pzs]=useState(()=>Array.from({length:T},()=>makeGeo(size)));
+  const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===pzs[cur].ci)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},900);};
+  if(cur>=T)return<Panel style={{padding:32}}><ResultScreen score={score} total={T} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const p=pzs[cur];
+  return(
+    <Panel style={{padding:24,maxWidth:600,margin:"0 auto"}}>
+      <div style={{marginBottom:18}}><ScoreBar score={score} total={T}/></div>
+      <div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:8}}>PUZZLE {cur+1}/{T} — FIND THE MISSING SYMBOL</div>
+      <p style={{color:"#64748B",fontSize:13,marginBottom:16}}>Each row & column must contain each symbol exactly once</p>
+      <div style={{display:"flex",justifyContent:"center",marginBottom:24}}>
+        <div style={{border:"2px solid #1E3A5F",borderRadius:10,overflow:"hidden"}}>
+          {p.grid.map((row,r)=>(
+            <div key={r} style={{display:"flex"}}>
+              {row.map((cell,c)=>{const isQ=cell==="?";return(
+                <div key={c} style={{width:54,height:54,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,fontWeight:700,background:isQ?"rgba(168,85,247,.2)":"rgba(13,22,38,.9)",border:"1px solid #0F2040",color:isQ?"#A855F7":SCOLS[cell]||"#E2E8F0",boxShadow:isQ?"inset 0 0 14px #A855F744":"none"}}>
+                  {cell}
+                </div>
+              );})}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p style={{color:"#94A3B8",fontFamily:"Orbitron",fontSize:11,letterSpacing:1,textAlign:"center",marginBottom:12}}>WHAT GOES IN THE PURPLE BOX?</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
+        {p.opts.map((o,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col=SCOLS[o]||"#E2E8F0";if(sel!==null){if(i===p.ci){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return<button key={i} onClick={()=>pick(i)} style={{padding:"16px",background:bg,border:bdr,borderRadius:10,color:col,cursor:"pointer",fontSize:26,fontWeight:700,transition:"all .2s"}}>{o}</button>;})}
+      </div>
+    </Panel>
+  );
+}
+
+/* ══ GAME 17: SPACIO CHALLENGE ══ */
+const SPACIOQS={
+  easy:[
+    {rule:"Second figure is the REVERSE of the first",ref:["▲●■","■●▲"],opts:[["◆★▶","▶★◆"],["●▲◆","▲●◆"],["■▲●","●▲■"],["★◆■","■◆★"]],ans:0},
+    {rule:"Second figure has ONE MORE shape added at the end",ref:["▲●","▲●■"],opts:[["◆★","◆★▶"],["●▲","▲●"],["■◆","■◆"],["★■","■★◆"]],ans:0},
+    {rule:"Second figure is the first, ROTATED (last element moves to front)",ref:["▲●■◆","◆▲●■"],opts:[["★▶●▲","▲★▶●"],["■▲◆★","★■▲◆"],["●■★▶","▶●■★"],["◆●▲■","■◆●▲"]],ans:2},
+  ],
+  medium:[
+    {rule:"Every shape in the second figure is replaced by the NEXT symbol in the list (▲→●→■→★→◆→▲)",ref:["▲●","●■"],opts:[["■★","★◆"],["◆▲","▲●"],["★◆","◆▲"],["●■","■★"]],ans:0},
+    {rule:"Second figure swaps the FIRST and LAST element",ref:["▲●■◆","◆●■▲"],opts:[["★■▶◆","◆■▶★"],["●▲★■","■▲★●"],["◆▲●■","■▲●◆"],["▶★■●","●★■▶"]],ans:0},
+    {rule:"Second figure keeps ODD-position shapes only (1st, 3rd, 5th...)",ref:["▲●■★◆","▲■◆"],opts:[["●▲■◆★","●■★"],["★■▶●◆","★▶◆"],["◆●▲■★","◆▲★"],["■★◆▶●","■◆●"]],ans:1},
+  ],
+  hard:[
+    {rule:"Second figure: reverse order AND replace each shape with the one 2 positions later in the list",ref:["▲●","◆■"],opts:[["■◆","▲★"],["▲■","◆●"],["★◆","●▲"],["●▲","■◆"]],ans:0},
+    {rule:"Second figure interleaves the original with its reverse",ref:["▲■","▲■▲"],opts:[["●◆","●◆●"],["★▲","★▲★"],["■●","■●■"],["◆★","◆★◆"]],ans:0},
+    {rule:"Second figure: remove duplicates and sort alphabetically by symbol name",ref:["▲▲●■▲","●■▲"],opts:[["●●◆■●","●■◆"],["★★▶▲★","★▲▶"],["■◆◆▲■","■◆▲"],["●▲▲◆●","●▲◆"]],ans:3},
+  ],
+};
+function SpacioGame({level,onBack}){
+  const qs=SPACIOQS[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===qs[cur].ans)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},1000);};
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const q=qs[cur];
+  const FP=({pair,hi})=>(
+    <div style={{display:"flex",alignItems:"center",gap:8,padding:"10px 14px",background:hi?"rgba(6,182,212,.12)":"rgba(13,22,38,.7)",border:`1px solid ${hi?"#06B6D4":"#1E3A5F"}`,borderRadius:10,flexWrap:"wrap"}}>
+      <div style={{padding:"6px 10px",background:"rgba(30,58,95,.5)",borderRadius:7,fontSize:18,fontWeight:700,color:"#E2E8F0",minWidth:48,textAlign:"center",letterSpacing:3}}>
+        {pair[0].split("").map((s,i)=><span key={i} style={{color:SCOLS[s]||"#E2E8F0"}}>{s}</span>)}
+      </div>
+      <span style={{color:"#334155",fontSize:16,fontWeight:900}}>→</span>
+      <div style={{padding:"6px 10px",background:"rgba(30,58,95,.5)",borderRadius:7,fontSize:18,fontWeight:700,color:"#E2E8F0",minWidth:48,textAlign:"center",letterSpacing:3}}>
+        {pair[1].split("").map((s,i)=><span key={i} style={{color:SCOLS[s]||"#E2E8F0"}}>{s}</span>)}
+      </div>
+    </div>
+  );
+  return(
+    <Panel style={{padding:24,maxWidth:660,margin:"0 auto"}}>
+      <div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div>
+      <div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:14}}>Q {cur+1}/{qs.length} — SPACIO CHALLENGE</div>
+      <div style={{background:"rgba(6,182,212,.1)",borderLeft:"4px solid #06B6D4",padding:"14px 16px",borderRadius:8,marginBottom:6}}>
+        <div style={{color:"#06B6D4",fontSize:11,fontFamily:"Orbitron",letterSpacing:1,marginBottom:8}}>REFERENCE PAIR</div>
+        <FP pair={q.ref} hi={true}/>
+      </div>
+      <div style={{color:"#475569",fontSize:12,fontFamily:"Orbitron",letterSpacing:1,margin:"8px 0 12px",textAlign:"center"}}>RULE: <span style={{color:"#94A3B8"}}>{q.rule}</span></div>
+      <p style={{color:"#64748B",fontSize:12,marginBottom:14,textAlign:"center"}}>Which option follows the SAME rule?</p>
+      <div style={{display:"flex",flexDirection:"column",gap:8}}>
+        {q.opts.map((o,i)=>{
+          const isA=i===q.ans;let bdr="1px solid #1E3A5F",gl="none";
+          if(sel!==null){if(isA){bdr="1px solid #22C55E";gl="0 0 12px #22C55E44";}else if(i===sel){bdr="1px solid #EF4444";gl="0 0 12px #EF444444";}}
+          return<button key={i} onClick={()=>pick(i)} style={{padding:"8px 12px",background:"transparent",border:bdr,borderRadius:10,cursor:"pointer",textAlign:"left",boxShadow:gl,transition:"all .2s"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontFamily:"Orbitron",fontSize:11,color:"#334155",minWidth:18}}>{String.fromCharCode(65+i)}.</span>
+              <FP pair={o}/>
+              {sel!==null&&isA&&<span style={{marginLeft:"auto",color:"#22C55E",fontSize:18}}>✓</span>}
+              {sel!==null&&i===sel&&!isA&&<span style={{marginLeft:"auto",color:"#EF4444",fontSize:18}}>✗</span>}
+            </div>
+          </button>;
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+/* ══ GAME 18: GRID CHALLENGE ══ */
+function mkGridPair(size){
+  const mk=()=>Array.from({length:size},()=>Array.from({length:size},()=>Math.random()>.4?1:0));
+  const a=mk();const same=Math.random()>.5;let b=a.map(r=>[...r]);
+  if(!same){const r=Math.floor(Math.random()*size),c=Math.floor(Math.random()*size);b[r][c]=b[r][c]===1?0:1;}
+  const hr=Math.floor(Math.random()*size),hc=Math.floor(Math.random()*size);
+  // pre-generate coordinate options so they don't change on re-render
+  const correct=`${hr},${hc}`;const us=new Set([correct]);const cOpts=[correct];
+  while(cOpts.length<4){const r=Math.floor(Math.random()*size),c=Math.floor(Math.random()*size);const k=`${r},${c}`;if(!us.has(k)){us.add(k);cOpts.push(k);}}
+  cOpts.sort(()=>Math.random()-.5);
+  return{a,b,same,hCell:[hr,hc],cOpts};
+}
+function GridChalGame({level,onBack}){
+  const {size,showMs,total}={easy:{size:4,showMs:3000,total:5},medium:{size:5,showMs:2000,total:6},hard:{size:5,showMs:1400,total:8}}[level];
+  const [phase,setPhase]=useState("study");
+  const [pzs]=useState(()=>Array.from({length:total},()=>mkGridPair(size)));
+  const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [gAns,setGA]=useState(null);const [cAns,setCA]=useState(null);const tRef=useRef(null);
+  const p=pzs[cur];
+  useEffect(()=>{setPhase("study");setGA(null);setCA(null);tRef.current=setTimeout(()=>setPhase("answer"),showMs);return()=>clearTimeout(tRef.current);},[cur]);
+  const submit=()=>{let pts=0;if(gAns===p.same)pts++;if(cAns===`${p.hCell[0]},${p.hCell[1]}`)pts++;setScore(s=>s+pts);setPhase("fb");setTimeout(()=>{if(cur+1<total)setCur(c=>c+1);else setCur(total);},1200);};
+  if(cur>=total)return<Panel style={{padding:32}}><ResultScreen score={score} total={total*2} msg="2 pts per round: grid comparison + coordinate" onRetry={()=>{setCur(0);setScore(0);setPhase("study");}} onBack={onBack}/></Panel>;
+  const G=({grid,hi})=>(
+    <div style={{border:"2px solid #1E3A5F",borderRadius:8,overflow:"hidden",display:"inline-block"}}>
+      {grid.map((row,r)=><div key={r} style={{display:"flex"}}>{row.map((cell,c)=>{const isHL=hi&&r===p.hCell[0]&&c===p.hCell[1];return<div key={c} style={{width:36,height:36,background:isHL?"#F59E0B":cell===1?"rgba(124,58,237,.4)":"rgba(5,10,20,.8)",border:"1px solid #0F2040",display:"flex",alignItems:"center",justifyContent:"center",color:isHL?"#000":"#7C3AED",fontSize:16,fontWeight:700}}>{cell===1?"●":""}</div>;})} </div>)}
+    </div>
+  );
+  const cOpts=p.cOpts;
+  return(
+    <Panel style={{padding:24,maxWidth:640,margin:"0 auto"}}>
+      <div style={{marginBottom:14}}><ScoreBar score={score} total={total*2}/></div>
+      <div style={{fontFamily:"Orbitron",fontSize:11,color:"#475569",letterSpacing:1,marginBottom:16}}>ROUND {cur+1}/{total}</div>
+      {phase==="study"&&(
+        <div style={{textAlign:"center"}}>
+          <div style={{background:"rgba(234,179,8,.1)",border:"1px solid #EAB30833",borderRadius:8,padding:"10px",marginBottom:14}}><span style={{fontFamily:"Orbitron",fontSize:11,color:"#EAB308"}}>👁 MEMORISE — Note if grids are same & the highlighted cell (yellow)!</span></div>
+          <div style={{display:"flex",gap:24,justifyContent:"center",flexWrap:"wrap"}}>
+            <div><div style={{fontFamily:"Orbitron",fontSize:11,color:"#7C3AED",marginBottom:6}}>GRID A</div><G grid={p.a} hi={true}/></div>
+            <div><div style={{fontFamily:"Orbitron",fontSize:11,color:"#38BDF8",marginBottom:6}}>GRID B</div><G grid={p.b} hi={false}/></div>
+          </div>
+        </div>
+      )}
+      {phase==="answer"&&(
+        <div>
+          <div style={{background:"rgba(124,58,237,.1)",border:"1px solid #7C3AED33",borderRadius:8,padding:"10px",marginBottom:16}}><span style={{fontFamily:"Orbitron",fontSize:11,color:"#7C3AED"}}>⚡ ANSWER NOW — Grids hidden!</span></div>
+          <div style={{marginBottom:16}}><p style={{color:"#E2E8F0",fontSize:14,fontWeight:700,marginBottom:10}}>Were Grid A & B identical?</p>
+            <div style={{display:"flex",gap:10}}>{[{v:true,l:"✓ YES"},{v:false,l:"✗ NO"}].map(({v,l})=><button key={l} onClick={()=>setGA(v)} style={{flex:1,padding:"12px",background:gAns===v?"rgba(124,58,237,.3)":"rgba(30,58,95,.3)",border:`1px solid ${gAns===v?"#7C3AED":"#1E3A5F"}`,borderRadius:10,color:gAns===v?"#7C3AED":"#CBD5E1",cursor:"pointer",fontFamily:"Orbitron",fontSize:14,fontWeight:700}}>{l}</button>)}</div>
+          </div>
+          <div style={{marginBottom:16}}><p style={{color:"#E2E8F0",fontSize:14,fontWeight:700,marginBottom:10}}>Highlighted cell position (row,col)?</p>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{cOpts.map(o=><button key={o} onClick={()=>setCA(o)} style={{padding:"11px",background:cAns===o?"rgba(124,58,237,.3)":"rgba(30,58,95,.3)",border:`1px solid ${cAns===o?"#7C3AED":"#1E3A5F"}`,borderRadius:10,color:cAns===o?"#7C3AED":"#CBD5E1",cursor:"pointer",fontFamily:"Orbitron",fontSize:13}}>({o})</button>)}</div>
+          </div>
+          <Btn onClick={submit} disabled={gAns===null||cAns===null} style={{width:"100%",padding:"13px"}}>Submit Answers</Btn>
+        </div>
+      )}
+      {phase==="fb"&&<div style={{textAlign:"center",padding:"20px"}}><div style={{fontFamily:"Orbitron",fontSize:16,color:"#7C3AED",marginBottom:8}}>Next round...</div><p style={{color:"#64748B"}}>Grids were {p.same?"identical":"different"} · Highlighted: ({p.hCell[0]},{p.hCell[1]})</p></div>}
+    </Panel>
+  );
+}
+
+/* ══ GAME 19: MOTION CHALLENGE ══ */
+const MMAZE={
+  easy:{rows:7,cols:7,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,0],[1,4],[1,6],[2,0],[2,2],[2,4],[2,6],[3,0],[3,2],[3,6],[4,0],[4,2],[4,3],[4,4],[4,6],[5,0],[5,2],[5,6],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6]],start:[1,1],end:[5,5],opt:6},
+  medium:{rows:9,cols:9,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[1,0],[1,4],[1,8],[2,0],[2,2],[2,4],[2,6],[2,8],[3,0],[3,6],[3,8],[4,0],[4,2],[4,3],[4,4],[4,6],[4,8],[5,0],[5,2],[5,8],[6,0],[6,2],[6,4],[6,6],[6,8],[7,0],[7,4],[7,8],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8]],start:[1,1],end:[7,7],opt:10},
+  hard:{rows:11,cols:11,walls:[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[1,0],[1,2],[1,6],[1,10],[2,0],[2,2],[2,4],[2,6],[2,8],[2,10],[3,0],[3,4],[3,6],[3,10],[4,0],[4,2],[4,3],[4,4],[4,6],[4,10],[5,0],[5,2],[5,6],[5,8],[5,10],[6,0],[6,4],[6,6],[6,8],[6,10],[7,0],[7,2],[7,4],[7,10],[8,0],[8,2],[8,4],[8,6],[8,8],[8,10],[9,0],[9,6],[9,10],[10,0],[10,1],[10,2],[10,3],[10,4],[10,5],[10,6],[10,7],[10,8],[10,9],[10,10]],start:[1,1],end:[9,9],opt:14},
+};
+function MotionGame({level,onBack}){
+  const D=MMAZE[level];const ws=new Set(D.walls.map(([r,c])=>`${r},${c}`));
+  const isW=(r,c)=>ws.has(`${r},${c}`);
+  const [path,setPath]=useState([[...D.start]]);const [done,setDone]=useState(false);const [msg,setMsg]=useState("");
+  const last=path[path.length-1];
+  const click=(r,c)=>{
+    if(done)return;
+    if(isW(r,c)){setMsg("🚫 Wall!");setTimeout(()=>setMsg(""),500);return;}
+    if(Math.abs(r-last[0])+Math.abs(c-last[1])!==1){setMsg("Move one step at a time!");setTimeout(()=>setMsg(""),700);return;}
+    const idx=path.findIndex(([pr,pc])=>pr===r&&pc===c);
+    if(idx!==-1){setPath(path.slice(0,idx+1));return;}
+    const np=[...path,[r,c]];setPath(np);
+    if(r===D.end[0]&&c===D.end[1])setDone(true);
+  };
+  const steps=path.length-1;const eff=done?Math.max(0,Math.round((D.opt/steps)*10)):0;
+  const reset=()=>{setPath([[...D.start]]);setDone(false);setMsg("");};
+  if(done)return<Panel style={{padding:32}}><ResultScreen score={eff} total={10} msg={`Your path: ${steps} steps | Optimal: ${D.opt} | Efficiency: ${eff}/10`} onRetry={reset} onBack={onBack}/></Panel>;
+  const cs=level==="easy"?48:level==="medium"?38:32;
+  const inP=(r,c)=>path.some(([pr,pc])=>pr===r&&pc===c);
+  const pIdx=(r,c)=>path.findIndex(([pr,pc])=>pr===r&&pc===c);
+  return(
+    <Panel style={{padding:20}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:10,fontFamily:"Orbitron",fontSize:13,flexWrap:"wrap",gap:8}}>
+        <span style={{color:"#94A3B8"}}>Steps: <span style={{color:"#EC4899"}}>{steps}</span></span>
+        <span style={{color:"#94A3B8"}}>Optimal: <span style={{color:"#22C55E"}}>{D.opt}</span></span>
+      </div>
+      {msg&&<div style={{textAlign:"center",color:"#EF4444",fontFamily:"Orbitron",fontSize:12,marginBottom:8}}>{msg}</div>}
+      <p style={{color:"#475569",fontSize:12,textAlign:"center",marginBottom:12}}>Click adjacent cells to draw path from 🟢 to 🔴. Click a visited cell to backtrack.</p>
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:12,overflow:"auto"}}>
+        {Array.from({length:D.rows},(_,r)=>(
+          <div key={r} style={{display:"flex"}}>
+            {Array.from({length:D.cols},(_,c)=>{
+              const isSt=r===D.start[0]&&c===D.start[1],isEn=r===D.end[0]&&c===D.end[1],isIP=inP(r,c),pI=pIdx(r,c),isLast=last[0]===r&&last[1]===c;
+              let bg=isW(r,c)?"#0A1628":isSt?"#22C55E44":isEn?"#EF444444":isIP?`rgba(236,72,153,${0.2+pI*0.04})`:"#0D1626";
+              return<div key={c} onClick={()=>!isW(r,c)&&click(r,c)} style={{width:cs,height:cs,background:bg,border:"1px solid #030A1A",display:"flex",alignItems:"center",justifyContent:"center",cursor:isW(r,c)?"default":"pointer",fontSize:cs*0.4,transition:"background .1s"}}>
+                {isSt?"🟢":isEn?"🔴":isLast&&!isSt?"●":isIP&&!isSt?<div style={{width:"35%",height:"35%",background:"#EC4899",borderRadius:"50%",opacity:.8}}/>:""}
+              </div>;
+            })}
+          </div>
+        ))}
+      </div>
+      <div style={{display:"flex",justifyContent:"center"}}><Btn onClick={reset} variant="ghost" style={{padding:"8px 20px",fontSize:11}}>↺ Reset Path</Btn></div>
+    </Panel>
+  );
+}
+
+/* ══ GAME 20: SWITCH CHALLENGE ══ */
+const SCODES=[{name:"REVERSE",desc:"Reverse the entire sequence"},{name:"ROTATE-L",desc:"Rotate Left: first element moves to end"},{name:"ROTATE-R",desc:"Rotate Right: last element moves to front"},{name:"SWAP-1-3",desc:"Swap positions 1 and 3"}];
+const WSYMS=["▲","●","■","★","◆","▶"];
+function applyCode(s,ci){const a=[...s];if(ci===0)return a.reverse();if(ci===1){a.push(a.shift());return a;}if(ci===2){a.unshift(a.pop());return a;}if(ci===3){[a[0],a[2]]=[a[2],a[0]];return a;}return a;}
+function mkSwitch(len){const ci=Math.floor(Math.random()*SCODES.length);const inp=Array.from({length:len},()=>WSYMS[Math.floor(Math.random()*WSYMS.length)]);const out=applyCode([...inp],ci);return{inp,out,ci};}
+function SwitchGame({level,onBack}){
+  const {len,total}={easy:{len:3,total:5},medium:{len:4,total:6},hard:{len:5,total:8}}[level];
+  const [pzs]=useState(()=>Array.from({length:total},()=>mkSwitch(len)));
+  const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [sel,setSel]=useState(null);
+  const pick=i=>{if(sel!==null)return;setSel(i);if(i===pzs[cur].ci)setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setSel(null);},1000);};
+  if(cur>=total)return<Panel style={{padding:32}}><ResultScreen score={score} total={total} onRetry={()=>{setCur(0);setScore(0);setSel(null);}} onBack={onBack}/></Panel>;
+  const p=pzs[cur];
+  const SR=({shapes,lbl,border})=>(
+    <div style={{display:"flex",alignItems:"center",gap:10}}>
+      <span style={{fontFamily:"Orbitron",fontSize:10,color:"#475569",minWidth:70,letterSpacing:1}}>{lbl}</span>
+      <div style={{display:"flex",gap:6}}>
+        {shapes.map((s,i)=><div key={i} style={{width:42,height:42,background:"rgba(13,22,38,.8)",border:`2px solid ${border||SCOLS[s]||"#334155"}`,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:SCOLS[s]||"#E2E8F0"}}>{s}</div>)}
+      </div>
+    </div>
+  );
+  return(
+    <Panel style={{padding:24,maxWidth:600,margin:"0 auto"}}>
+      <div style={{marginBottom:18}}><ScoreBar score={score} total={total}/></div>
+      <div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:14}}>PUZZLE {cur+1}/{total} — IDENTIFY THE SWITCH CODE</div>
+      <div style={{background:"rgba(13,22,38,.8)",border:"1px solid #1E3A5F",borderRadius:12,padding:20,marginBottom:20}}>
+        <SR shapes={p.inp} lbl="INPUT →"/>
+        <div style={{display:"flex",justifyContent:"center",margin:"12px 0"}}><div style={{padding:"8px 20px",background:"rgba(20,184,166,.15)",border:"1px solid #14B8A633",borderRadius:8}}><span style={{fontFamily:"Orbitron",fontSize:11,color:"#14B8A6"}}>🔄 SWITCH (code unknown)</span></div></div>
+        <SR shapes={p.out} lbl="OUTPUT →" border="#14B8A6"/>
+      </div>
+      <p style={{color:"#94A3B8",fontFamily:"Orbitron",fontSize:11,letterSpacing:1,marginBottom:12,textAlign:"center"}}>WHICH CODE WAS APPLIED?</p>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+        {SCODES.map((code,i)=>{let bg="rgba(30,58,95,.32)",bdr="1px solid #1E3A5F",col="#CBD5E1";const isA=i===p.ci;if(sel!==null){if(isA){bg="rgba(34,197,94,.18)";bdr="1px solid #22C55E";col="#22C55E";}else if(i===sel){bg="rgba(239,68,68,.18)";bdr="1px solid #EF4444";col="#EF4444";}}return(
+          <button key={i} onClick={()=>pick(i)} style={{padding:"14px",background:bg,border:bdr,borderRadius:10,cursor:"pointer",transition:"all .2s",textAlign:"left"}}>
+            <div style={{fontFamily:"Orbitron",fontSize:12,fontWeight:700,color:col,marginBottom:4}}>{code.name}</div>
+            <div style={{color:"#475569",fontSize:12}}>{code.desc}</div>
+            {sel!==null&&isA&&<div style={{marginTop:6,fontSize:11,color:"#22C55E"}}>✓ [{p.inp.join(" ")}] → [{applyCode([...p.inp],i).join(" ")}]</div>}
+          </button>
+        );})}
+      </div>
+    </Panel>
+  );
+}
+
+/* ══ GAME 21: DIGIT CHALLENGE ══ */
+const DCQS={
+  easy:[{d:[2,3,5],t:10,hint:"2×5 or 3+5+2"},{d:[1,4,6],t:11,hint:"1+4+6=11"},{d:[2,3,8],t:24,hint:"3×8=24"},{d:[5,6,7],t:42,hint:"6×7=42"},{d:[3,4,9],t:39,hint:"4×9+3"}],
+  medium:[{d:[2,4,6,8],t:14,hint:"8+6=14 or 2×4+6"},{d:[3,5,7,9],t:26,hint:"9+7+5+3+2 or 7×3+5"},{d:[1,2,4,8],t:15,hint:"8+4+2+1=15"},{d:[3,4,6,8],t:36,hint:"6×(8-4)+3+3 or 6×4+3×4"},{d:[2,3,5,7],t:17,hint:"5×3+2=17"}],
+  hard:[{d:[2,3,5,7,9],t:45,hint:"9×5=45"},{d:[1,3,5,7,9],t:105,hint:"(9+7)×(5+1)+9"},{d:[2,4,6,8,9],t:50,hint:"(9-4)×(8+2)=50"},{d:[3,4,5,6,7],t:48,hint:"6×(5+3)=48"},{d:[2,3,4,5,6],t:72,hint:"(6+4)×(5+3-1) or think of factor pairs"}],
+};
+function DigitChalGame({level,onBack}){
+  const qs=DCQS[level];const [cur,setCur]=useState(0);const [score,setScore]=useState(0);const [expr,setExpr]=useState("");const [usedIds,setUID]=useState([]);const [result,setResult]=useState(null);const [fb,setFb]=useState(null);const [hint,setHint]=useState(false);
+  const q=qs[cur];
+  const avail=q.d.map((v,i)=>({v,id:i,used:usedIds.includes(i)}));
+  const addD=(v,id)=>{if(usedIds.includes(id))return;setExpr(e=>e+v);setUID(u=>[...u,id]);setResult(null);setFb(null);};
+  const addO=o=>{setExpr(e=>e+o);setResult(null);setFb(null);};
+  const clear=()=>{setExpr("");setUID([]);setResult(null);setFb(null);};
+  const bksp=()=>{
+    if(!expr.length)return;
+    const last=expr[expr.length-1];setExpr(e=>e.slice(0,-1));
+    if(/\d/.test(last)){
+      const toRm=[...usedIds].reverse().find(id=>String(q.d[id])===last);
+      if(toRm!=null)setUID(u=>{const idx=u.lastIndexOf(toRm);return u.filter((_,i)=>i!==idx);});
+    }
+    setResult(null);setFb(null);
+  };
+  const evaluate=()=>{
+    try{
+      const safe=expr.replace(/×/g,"*").replace(/÷/g,"/");
+      // eslint-disable-next-line no-new-func
+      const val=Function(`"use strict";return(${safe})`)();
+      setResult(val);
+      if(Math.abs(val-q.t)<0.001){setFb("correct");setScore(s=>s+1);setTimeout(()=>{setCur(c=>c+1);setExpr("");setUID([]);setResult(null);setFb(null);setHint(false);},900);}
+      else setFb("wrong");
+    }catch{setFb("error");}
+  };
+  if(cur>=qs.length)return<Panel style={{padding:32}}><ResultScreen score={score} total={qs.length} onRetry={()=>{setCur(0);setScore(0);setExpr("");setUID([]);setResult(null);setFb(null);}} onBack={onBack}/></Panel>;
+  return(
+    <Panel style={{padding:24,maxWidth:560,margin:"0 auto"}}>
+      <div style={{marginBottom:18}}><ScoreBar score={score} total={qs.length}/></div>
+      <div style={{fontFamily:"Orbitron",fontSize:12,color:"#475569",letterSpacing:1,marginBottom:14}}>PUZZLE {cur+1}/{qs.length} — DIGIT CHALLENGE</div>
+      <div style={{textAlign:"center",marginBottom:20}}>
+        <p style={{color:"#94A3B8",fontSize:13,marginBottom:6}}>Use each digit ONCE to reach the target:</p>
+        <div style={{fontFamily:"Orbitron",fontSize:52,fontWeight:900,color:"#A855F7",marginBottom:12}}>{q.t}</div>
+        <div style={{display:"flex",justifyContent:"center",gap:8,marginBottom:8}}>
+          {avail.map(({v,id,used})=><button key={id} onClick={()=>!used&&addD(v,id)} style={{width:46,height:46,background:used?"rgba(30,58,95,.2)":"rgba(168,85,247,.2)",border:`2px solid ${used?"#1E3A5F":"#A855F7"}`,borderRadius:10,color:used?"#334155":"#A855F7",fontFamily:"Orbitron",fontSize:18,fontWeight:700,cursor:used?"default":"pointer",opacity:used?.4:1}}>{v}</button>)}
+        </div>
+        <p style={{color:"#334155",fontSize:11}}>Click digits & operators to build your expression</p>
+      </div>
+      <div style={{background:"rgba(13,22,38,.9)",border:`2px solid ${fb==="correct"?"#22C55E":fb==="wrong"?"#EF4444":"#1E3A5F"}`,borderRadius:12,padding:"14px 20px",minHeight:56,marginBottom:14,fontFamily:"Orbitron",fontSize:22,color:"#E2E8F0",textAlign:"center",letterSpacing:4,position:"relative"}}>
+        {expr||<span style={{color:"#1E3A5F"}}>click digits below...</span>}
+        {result!=null&&<span style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",fontFamily:"Orbitron",fontSize:14,color:fb==="correct"?"#22C55E":"#EF4444"}}>=&nbsp;{result}</span>}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:6,marginBottom:12}}>
+        {["+","-","×","÷","(",")",].map(o=><button key={o} onClick={()=>addO(o)} style={{padding:"10px",background:"rgba(20,184,166,.15)",border:"1px solid #14B8A633",borderRadius:8,color:"#14B8A6",cursor:"pointer",fontFamily:"Orbitron",fontSize:16,fontWeight:700}}>{o}</button>)}
+      </div>
+      <div style={{display:"flex",gap:8,marginBottom:12}}>
+        <Btn onClick={evaluate} style={{flex:2,padding:"12px"}} disabled={!expr}>= Check</Btn>
+        <Btn onClick={bksp} variant="ghost" style={{flex:1,padding:"12px",fontSize:12}}>⌫</Btn>
+        <Btn onClick={clear} variant="danger" style={{flex:1,padding:"12px",fontSize:12}}>Clear</Btn>
+      </div>
+      <div style={{textAlign:"center"}}>
+        <button onClick={()=>setHint(h=>!h)} style={{background:"none",border:"none",color:"#475569",cursor:"pointer",fontSize:12,fontFamily:"Orbitron",letterSpacing:1}}>💡 {hint?"Hide":"Show"} Hint</button>
+        {hint&&<div style={{marginTop:8,background:"rgba(245,158,11,.1)",border:"1px solid #F59E0B33",borderRadius:8,padding:"8px 12px",color:"#F59E0B",fontSize:13}}>{q.hint}</div>}
+      </div>
+      {fb==="error"&&<p style={{color:"#EF4444",textAlign:"center",fontSize:12,marginTop:8,fontFamily:"Orbitron"}}>⚠ Invalid expression</p>}
+    </Panel>
+  );
+}
+
+/* ══ GAME 15: PATHFINDER LOGIC ══
+   Build a move sequence (↑↓←→), press RUN to animate.
+   Score is based on reaching the exit efficiently.
+════════════════════════════════════════════════ */
+const PF_WALLS = {
+  easy: [
+    ["0,2","0,5","1,0","1,4","2,1","2,3","2,6","3,2","3,5","4,0","4,3","4,6","5,1","5,4","6,2","6,5"],
+    ["0,3","1,1","1,5","2,4","3,0","3,3","3,6","4,2","4,5","5,1","5,3","6,0","6,4"],
+    ["0,4","1,2","1,6","2,0","2,3","3,1","3,5","4,2","4,4","5,0","5,3","6,2","6,5"],
+    ["0,2","0,6","1,4","2,1","2,5","3,3","4,0","4,4","5,2","5,5","6,1","6,4"],
+  ],
+  medium: [
+    ["0,2","0,5","0,7","1,4","1,7","2,1","2,6","3,0","3,4","3,8","4,2","4,5","5,1","5,6","6,3","6,7","7,0","7,5","8,2","8,6"],
+    ["0,3","0,7","1,1","1,5","2,3","2,8","3,0","3,6","4,2","4,5","5,0","5,4","6,2","6,6","7,1","7,5","8,3","8,7"],
+    ["0,4","1,2","1,6","2,0","2,4","2,8","3,3","3,7","4,1","4,5","5,3","5,7","6,0","6,4","7,2","7,6","8,1","8,5"],
+    ["0,2","0,6","1,4","1,8","2,0","2,5","3,2","3,7","4,1","4,4","5,0","5,6","6,3","6,7","7,1","7,5","8,2","8,6"],
+  ],
+  hard: [
+    ["0,3","0,7","1,1","1,5","1,9","2,3","2,7","3,0","3,4","3,8","4,2","4,6","4,10","5,1","5,5","5,9","6,0","6,4","6,8","7,2","7,6","7,10","8,1","8,5","8,9","9,3","9,7","10,2","10,6"],
+    ["0,4","0,8","1,2","1,6","2,0","2,4","2,9","3,1","3,5","3,10","4,3","4,7","5,0","5,5","5,9","6,2","6,6","7,1","7,4","7,8","8,0","8,3","8,7","9,2","9,6","9,10","10,1","10,5","10,9"],
+    ["0,2","0,6","0,9","1,4","1,8","2,1","2,5","2,10","3,3","3,7","4,0","4,4","4,9","5,2","5,6","5,10","6,1","6,5","6,8","7,3","7,7","8,0","8,4","8,8","9,2","9,6","9,10","10,1","10,5"],
+    ["0,3","0,7","1,1","1,5","1,9","2,2","2,6","2,10","3,0","3,4","3,8","4,3","4,7","5,1","5,5","5,9","6,2","6,6","7,0","7,4","7,8","8,2","8,6","8,10","9,1","9,5","9,9","10,3","10,7"],
+  ],
+};
+const PF_CFG = {
+  easy:   { rows:7,  cols:7,  start:[0,0], end:[6,6],   opt:12 },
+  medium: { rows:9,  cols:9,  start:[0,0], end:[8,8],   opt:16 },
+  hard:   { rows:11, cols:11, start:[0,0], end:[10,10], opt:20 },
+};
+const DIR_MAP2 = { U:[-1,0], D:[1,0], L:[0,-1], R:[0,1] };
+const DIR_SYM2 = { U:"↑", D:"↓", L:"←", R:"→" };
+
+function PathfinderGame({ level, onBack }) {
+  const cfg = PF_CFG[level];
+  const wallArrays = PF_WALLS[level];
+  const totalP = wallArrays.length;
+  const [pIdx, setPIdx]       = useState(0);
+  const [score, setScore]     = useState(0);
+  const [moves, setMoves]     = useState([]);
+  const [running, setRunning] = useState(false);
+  const [animPath, setAnimPath] = useState([]);
+  const [curPos, setCurPos]   = useState(null);
+  const [result, setResult]   = useState(null);
+  const animRef = useRef(null);
+  const stateRef = useRef({ pos: cfg.start, pathSoFar: [cfg.start], step: 0 });
+
+  const wallSet = new Set(wallArrays[pIdx] || []);
+
+  useEffect(() => {
+    setMoves([]); setRunning(false); setAnimPath([]); setCurPos(null); setResult(null);
+    stateRef.current = { pos: [...cfg.start], pathSoFar: [[...cfg.start]], step: 0 };
+    clearTimeout(animRef.current);
+  }, [pIdx, level]);
+
+  const addMove = (d) => { if (running) return; setMoves(m => [...m,d]); setResult(null); };
+  const undo    = ()  => { if (running) return; setMoves(m => m.slice(0,-1)); setResult(null); };
+  const clearAll= ()  => { if (running) return; setMoves([]); setResult(null); };
+
+  const runSeq = () => {
+    if (!moves.length || running) return;
+    stateRef.current = { pos: [...cfg.start], pathSoFar: [[...cfg.start]], step: 0 };
+    setAnimPath([[...cfg.start]]); setCurPos([...cfg.start]); setRunning(true); setResult(null);
+  };
+
+  useEffect(() => {
+    if (!running) return;
+    const { pos, pathSoFar, step } = stateRef.current;
+    if (step >= moves.length) {
+      const [r,c] = pos;
+      setRunning(false); setCurPos(null);
+      if (r === cfg.end[0] && c === cfg.end[1]) {
+        const eff = Math.max(1, Math.min(10, Math.round((cfg.opt / moves.length) * 10)));
+        setScore(s => s + eff); setResult('success');
+      } else setResult('incomplete');
+      return;
+    }
+    animRef.current = setTimeout(() => {
+      const [dr, dc] = DIR_MAP2[moves[step]];
+      const [r,c] = pos;
+      const nr = r+dr, nc = c+dc;
+      if (nr<0 || nr>=cfg.rows || nc<0 || nc>=cfg.cols || wallSet.has(`${nr},${nc}`)) {
+        setRunning(false); setCurPos(null); setResult('wall'); return;
+      }
+      const newPos = [nr, nc];
+      const newPath = [...pathSoFar, newPos];
+      stateRef.current = { pos: newPos, pathSoFar: newPath, step: step+1 };
+      setCurPos(newPos); setAnimPath(newPath);
+    }, 220);
+    return () => clearTimeout(animRef.current);
+  }, [running, curPos]);
+
+  const nextPuzzle = () => { if (pIdx+1 < totalP) setPIdx(i=>i+1); else setPIdx(totalP); };
+
+  if (pIdx >= totalP) return (
+    <Panel style={{padding:32}}>
+      <ResultScreen score={score} total={totalP*10}
+        msg={`${totalP} mazes completed · 10 pts = perfect efficiency`}
+        onRetry={() => { setPIdx(0); setScore(0); }}
+        onBack={onBack}/>
+    </Panel>
+  );
+
+  const cs = cfg.rows <= 7 ? 46 : cfg.rows <= 9 ? 34 : 26;
+  const inPath = (r,c) => animPath.some(([pr,pc]) => pr===r && pc===c);
+  const pI     = (r,c) => animPath.findIndex(([pr,pc]) => pr===r && pc===c);
+  const isCur  = (r,c) => curPos && curPos[0]===r && curPos[1]===c;
+
+  const rCol = result==='success'?'#22C55E':'#EF4444';
+  const rMsg = result==='success' ? `✅ Exit reached in ${moves.length} moves! Optimal: ${cfg.opt}`
+             : result==='wall'    ? `💥 Hit a wall or went out of bounds!`
+             : result==='incomplete' ? `🔄 Sequence ended before reaching the exit!`
+             : null;
+
+  return (
+    <Panel style={{padding:18, maxWidth:700, margin:"0 auto"}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:10,fontFamily:"Orbitron",fontSize:12,flexWrap:"wrap",gap:6}}>
+        <span style={{color:"#94A3B8"}}>Puzzle <span style={{color:"#34D399"}}>{pIdx+1}/{totalP}</span></span>
+        <span style={{color:"#94A3B8"}}>Score <span style={{color:"#7C3AED"}}>{score}/{totalP*10}</span></span>
+        <span style={{color:"#94A3B8"}}>Optimal <span style={{color:"#F59E0B"}}>{cfg.opt} steps</span></span>
+      </div>
+      <p style={{color:"#475569",fontSize:12,textAlign:"center",marginBottom:10}}>
+        Build a path with ↑↓←→, then press <span style={{color:"#34D399",fontWeight:700}}>▶ RUN</span>. Fewer moves = higher score!
+      </p>
+
+      {/* Grid */}
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:12,overflowX:"auto"}}>
+        {Array.from({length:cfg.rows},(_,r) => (
+          <div key={r} style={{display:"flex"}}>
+            {Array.from({length:cfg.cols},(_,c) => {
+              const isS = r===cfg.start[0]&&c===cfg.start[1];
+              const isE = r===cfg.end[0]  &&c===cfg.end[1];
+              const isW = wallSet.has(`${r},${c}`);
+              const isC = isCur(r,c);
+              const ip  = inPath(r,c);
+              const pi  = pI(r,c);
+              let bg = isW ? "#07101C"
+                : isC    ? "#34D399"
+                : isE     ? "#22C55E55"
+                : isS     ? "#38BDF844"
+                : ip      ? `rgba(52,211,153,${0.12+Math.min(pi*0.035,0.35)})`
+                : "#0D1626";
+              let border = isW ? "1px solid #030810"
+                : isE  ? "2px solid #22C55E"
+                : isS  ? "2px solid #38BDF8"
+                : ip   ? "1px solid #34D39944"
+                : "1px solid #0F2040";
+              return (
+                <div key={c} style={{width:cs,height:cs,background:bg,border,display:"flex",alignItems:"center",justifyContent:"center",fontSize:cs*0.4,transition:"background .15s",borderRadius:isC?5:0}}>
+                  {isC?"😊":isE?"🏁":isS&&!ip?"🟢":""}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      {/* Sequence strip */}
+      <div style={{background:"rgba(13,22,38,.9)",border:`1px solid ${result?rCol:"#1E3A5F"}`,borderRadius:10,padding:"8px 12px",minHeight:40,marginBottom:10,display:"flex",flexWrap:"wrap",gap:5,alignItems:"center"}}>
+        {moves.length===0
+          ? <span style={{color:"#1E3A5F",fontFamily:"Orbitron",fontSize:11}}>Add moves ↑↓←→ then press RUN</span>
+          : moves.map((m,i)=><span key={i} style={{background:"rgba(52,211,153,.15)",border:"1px solid #34D39933",borderRadius:5,padding:"2px 7px",fontFamily:"Orbitron",fontSize:13,color:"#34D399",fontWeight:700}}>{DIR_SYM2[m]}</span>)
+        }
+        {moves.length>0&&<span style={{marginLeft:"auto",fontFamily:"Orbitron",fontSize:10,color:"#475569"}}>{moves.length} moves</span>}
+      </div>
+
+      {/* Result */}
+      {rMsg && (
+        <div style={{textAlign:"center",padding:"9px",background:`${rCol}14`,border:`1px solid ${rCol}33`,borderRadius:8,marginBottom:10,fontFamily:"Orbitron",fontSize:12,color:rCol}}>
+          {rMsg}
+          <div style={{marginTop:8,display:"flex",justifyContent:"center",gap:8}}>
+            {result==='success' && <Btn onClick={nextPuzzle} variant="green" style={{padding:"7px 18px",fontSize:11}}>{pIdx+1<totalP?"Next Puzzle →":"See Results"}</Btn>}
+            <Btn onClick={()=>{setMoves([]);setResult(null);setAnimPath([]);setCurPos(null);}} variant="ghost" style={{padding:"7px 14px",fontSize:11}}>↺ Retry</Btn>
+          </div>
+        </div>
+      )}
+
+      {/* D-pad */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:5,maxWidth:164,margin:"0 auto 10px"}}>
+        <div/><button onClick={()=>addMove("U")} disabled={running} style={{background:"rgba(52,211,153,.18)",border:"1px solid #34D39944",borderRadius:7,color:"#34D399",fontSize:20,padding:"9px",cursor:"pointer",fontWeight:700}}>↑</button><div/>
+        <button onClick={()=>addMove("L")} disabled={running} style={{background:"rgba(52,211,153,.18)",border:"1px solid #34D39944",borderRadius:7,color:"#34D399",fontSize:20,padding:"9px",cursor:"pointer",fontWeight:700}}>←</button>
+        <button onClick={()=>addMove("D")} disabled={running} style={{background:"rgba(52,211,153,.18)",border:"1px solid #34D39944",borderRadius:7,color:"#34D399",fontSize:20,padding:"9px",cursor:"pointer",fontWeight:700}}>↓</button>
+        <button onClick={()=>addMove("R")} disabled={running} style={{background:"rgba(52,211,153,.18)",border:"1px solid #34D39944",borderRadius:7,color:"#34D399",fontSize:20,padding:"9px",cursor:"pointer",fontWeight:700}}>→</button>
+      </div>
+      <div style={{display:"flex",gap:7,justifyContent:"center",flexWrap:"wrap"}}>
+        <Btn onClick={runSeq} variant="green" disabled={!moves.length||running} style={{padding:"9px 22px",fontSize:12}}>▶ RUN</Btn>
+        <Btn onClick={undo}   variant="ghost" disabled={!moves.length||running} style={{padding:"9px 14px",fontSize:11}}>⌫ Undo</Btn>
+        <Btn onClick={clearAll} variant="danger" disabled={!moves.length||running} style={{padding:"9px 14px",fontSize:11}}>✕ Clear</Btn>
+      </div>
+      <div style={{display:"flex",justifyContent:"center",gap:14,marginTop:8,fontSize:10,color:"#334155",fontFamily:"Orbitron"}}>
+        <span style={{color:"#38BDF8"}}>🟢 Start</span><span style={{color:"#22C55E"}}>🏁 Exit</span><span style={{color:"#34D399"}}>😊 You</span><span>■ Wall</span>
+      </div>
+    </Panel>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   ROOT APP
+══════════════════════════════════════════════ */
+function App() {
+  // Restore session from localStorage on first load
+  const [user,setUser] = useState(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? JSON.parse(stored) : null;
+    } catch(_) { return null; }
+  });
+  const [game,setGame]   = useState(null);
+  const [level,setLevel] = useState(null);
+
+  const handleLogout = () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch(_) {}
+    setUser(null); setGame(null); setLevel(null);
+  };
+
+  return (
+    <>
+      <style>{CSS}</style>
+      {!user && <AuthScreen onLogin={u => setUser(u)}/>}
+      {user&&!game  && <Dashboard user={user.name} onSelectGame={g=>{setGame(g);setLevel(null);}} onLogout={handleLogout}/>}
+      {user&&game&&!level && <LevelSelect game={game} onSelect={l=>setLevel(l)} onBack={()=>setGame(null)}/>}
+      {user&&game&&level  && <GameWrapper game={game} level={level} onBack={()=>setLevel(null)}/>}
+    </>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+
+  </script>
+
+  <script>
+    /* Hide loading screen once React has had time to mount */
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const el = document.getElementById('loading');
+        if (el) { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; setTimeout(() => el.remove(), 400); }
+      }, 600);
+    });
+  </script>
+</body>
+</html>
